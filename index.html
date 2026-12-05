@@ -294,6 +294,54 @@ h1{color:var(--title);letter-spacing:1px}
 .ed-mini{flex:1;padding:8px;border-radius:8px;border:1px solid var(--panel-line);background:var(--seg-bg);
   color:var(--seg-fg);font-size:12.5px;cursor:pointer;font-weight:bold}
 @media(max-width:430px){.panel{max-height:94vh}#ed-canvas{max-height:34vh}}
+
+/* ===== 横屏布局（手机横屏 / 宽屏） ===== */
+@media (orientation:landscape){
+  body{align-items:center;padding:10px 0}
+  .game-container{width:min(980px,97vw);max-width:980px;max-height:96vh;overflow:auto;
+    display:grid;grid-template-columns:1.06fr .94fr;grid-template-rows:auto auto 1fr auto;
+    grid-template-areas:"head head" "sub sub" "stage side" "stats side";
+    gap:8px 16px;padding:14px 18px;border-radius:22px;text-align:left}
+  .header{grid-area:head;margin:0}
+  h1{font-size:19px}
+  .subbar{grid-area:sub;margin:0}
+  .networth{margin:0}
+  .frog-stage{grid-area:stage;height:100%;min-height:118px;margin:0}
+  .frog-img{width:104px;height:104px;margin-bottom:12px}
+  .lily-pad{width:150px;height:50px}
+  .stats{grid-area:stats;margin:0;align-self:end}
+  .stat-row{font-size:12px;margin-bottom:5px}
+  .bar-bg{height:11px}
+  .exp-row{font-size:11.5px;margin-top:4px}
+  .controls{grid-area:side;margin:0;align-self:start;gap:8px}
+  .controls button{padding:10px 8px;font-size:13.5px;border-radius:12px}
+  .upload-label{display:none}
+
+  #mkt{padding:6px}
+  .mkt-win{width:min(1000px,98vw);max-width:98vw;height:96vh;max-height:none;border-radius:6px}
+  .mkt-title{padding:7px;font-size:15px;letter-spacing:1px}
+  .mkt-x{top:2px}
+  .mkt-body{padding:10px 14px}
+  .tabs{margin-bottom:10px}
+  .tab{padding:7px 4px;font-size:13px}
+  .mkt-foot{padding:8px 14px}
+  .mkt-foot b{font-size:14px}
+  #kline{height:min(210px,34vh)}
+  .panel{width:min(760px,96vw);max-height:96vh}
+  #set .panel-body{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;align-items:start;padding-bottom:10px}
+  #editor .ed-win{width:min(840px,97vw)}
+  #ed-canvas{max-height:52vh}
+}
+@media (orientation:landscape) and (max-height:520px){
+  body{padding:4px 0}
+  .game-container{max-height:100vh;padding:10px 14px;border-radius:16px;gap:6px 14px}
+  .frog-stage{min-height:92px}
+  .frog-img{width:86px;height:86px;margin-bottom:8px}
+  .controls button{padding:7px 6px;font-size:12.5px;border-radius:10px}
+  .controls{gap:6px}
+  .stat-row{margin-bottom:4px}
+  .mkt-body{padding:8px 10px}
+}
 </style>
 </head>
 <body>
@@ -492,7 +540,9 @@ const Sfx=(function(){
     ipo(){[523,659,784,1047,1319].forEach((f,i)=>tone(f,f,0.5,'sine',0.12,i*0.03));noise(0.4,0.08,0,3200,600,'highpass');},
     error(){tone(185,125,0.12,'square',0.14);tone(140,92,0.16,'square',0.14,0.1);},
     swoosh(){noise(0.18,0.09,0,2400,500,'bandpass');},
-    ad(){[440,554,659,880].forEach((f,i)=>tone(f,f,0.12,'square',0.11,i*0.06));}
+    ad(){[440,554,659,880].forEach((f,i)=>tone(f,f,0.12,'square',0.11,i*0.06));},
+    tick(){tone(1320,1320,0.03,'square',0.05);},
+    sel(){tone(660,900,0.06,'triangle',0.11);}
   };
   return {
     play(name){if(!on)return;const f=LIB[name];if(f)f();},
@@ -532,8 +582,12 @@ document.addEventListener('pointerdown',function(){
   if(a&&Bgm.on&&a.paused&&!document.hidden)Bgm.unlock();
 },{passive:true});
 document.addEventListener('click',function(e){
-  const el=e.target&&e.target.closest&&e.target.closest('.row,.tab,.period,.lev,.opt,.star,.back');
-  if(el)Sfx.play('tap');
+  const t=e.target&&e.target.closest?e.target.closest('.row,.tab,.period,.lev,.star,.back'):null;
+  if(!t)return;
+  if(t.classList.contains('row')||t.classList.contains('back'))Sfx.play('swoosh');
+  else if(t.classList.contains('period')||t.classList.contains('lev'))Sfx.play('sel');
+  else if(t.classList.contains('star'))Sfx.play('pop');
+  else Sfx.play('tap');
 },true);
 
 /* ===== 主题：白天 / 黑夜 ===== */
@@ -1155,7 +1209,7 @@ function tradeBox(t){
     '<button class="buy-btn" onclick="buyAt(\''+t.code+'\')">买入做多</button>'+
     '<button class="sell-btn" onclick="sellByCode(\''+t.code+'\')">卖出/减仓</button></div>';
 }
-function afterDetail(){const t=TICK[mktCurCode];const cd=genCandles(mktCurCode,mktPeriod,t.price,t.vol);const cv=document.getElementById('kline');if(cv)drawKline(cv,cd,t.price);updateTradeCalc();const q=document.getElementById('buy-qty');if(q)q.addEventListener('input',updateTradeCalc);}
+function afterDetail(){const t=TICK[mktCurCode];const cd=genCandles(mktCurCode,mktPeriod,t.price,t.vol);const cv=document.getElementById('kline');if(cv)drawKline(cv,cd,t.price);updateTradeCalc();const q=document.getElementById('buy-qty');if(q){q.addEventListener('input',updateTradeCalc);q.addEventListener('input',function(){Sfx.play('tick');});}}
 function setLev(l){tradeLev=l;renderMkt();}
 function updateTradeCalc(){const t=TICK[mktCurCode];if(!t)return;const q=Math.max(1,parseInt((document.getElementById('buy-qty')||{}).value||'1'));
   const notional=q*t.price;const margin=notional/tradeLev;
@@ -1194,8 +1248,8 @@ function renderCreate(){const body=document.getElementById('mkt-body');
     '<div style="color:#7f8990;font-size:12px;margin-top:8px;line-height:1.6">上市后可经营（打广告拉抬股价）与减持套现。公司市值计入身价，助你冲榜！</div>'+
     '<button class="ipo-btn" onclick="createCompany()">🚀 敲钟上市</button></div>';
 }
-function pickSec(s){cForm.sector=s;renderCreate();}
-function pickRisk(r){cForm.risk=r;renderCreate();}
+function pickSec(s){Sfx.play('tap');cForm.sector=s;renderCreate();}
+function pickRisk(r){Sfx.play('tap');cForm.risk=r;renderCreate();}
 function createCompany(){const name=(document.getElementById('c-name').value||'').trim();
   if(!name){Sfx.play('error');return toast('给公司起个名字吧');}if(S.coins<5000){Sfx.play('error');return toast('IPO 需要 5,000 金币！');}
   const code='8000'+(S.companies.length+1<10?'0':'')+(S.companies.length+1);
@@ -1228,6 +1282,8 @@ function showMktToast(m){toast(m);}
 
 function marketTick(){
   if(recordOpen)return;
+  const mk=document.getElementById('mkt');
+  if(mk&&mk.style.display==='flex')Sfx.play('tick');
   Object.values(TICK).forEach(t=>{t.prev=t.price;const r=(Math.random()-0.5)*2*t.vol+(t.own?0.0004:0.00005);t.price=Math.max(0.5,t.price*(1+r));});
   S.companies.forEach(c=>{const t=TICK[c.ticker];if(t){c.price=t.price;c.vol=t.vol;}});
   checkLiquidation();
