@@ -342,6 +342,28 @@ h1{color:var(--title);letter-spacing:1px}
   .stat-row{margin-bottom:4px}
   .mkt-body{padding:8px 10px}
 }
+/* ===== 打工挑战（10 秒点击） ===== */
+#work{position:fixed;inset:0;background:rgba(16,20,25,.62);z-index:60;display:none;
+  align-items:center;justify-content:center;padding:10px;backdrop-filter:blur(3px)}
+.wk-win{width:390px;max-width:94vw;max-height:92vh;background:var(--panel-bg);color:var(--text);
+  border-radius:18px;overflow:hidden;display:flex;flex-direction:column;border:1px solid var(--panel-line);
+  box-shadow:0 18px 50px rgba(0,0,0,.45);animation:pop .18s ease}
+.wk-body{padding:14px 16px 18px}
+.wk-top{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--panel-dim);margin-bottom:8px;gap:6px}
+.wk-top b{color:var(--primary);font-size:17px;margin-left:2px}
+.wk-bar-wrap{height:8px;background:var(--seg-bg);border-radius:6px;overflow:hidden;margin-bottom:12px}
+.wk-bar{height:100%;width:100%;background:linear-gradient(90deg,#4caf50,#8bc34a);transition:width .05s linear}
+.wk-tap{position:relative;height:min(250px,40vh);border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:8px;cursor:pointer;touch-action:none;overflow:hidden;color:#2e7d32;
+  background:radial-gradient(circle at 50% 35%,rgba(76,175,80,.20),rgba(76,175,80,.05));border:2px dashed rgba(76,175,80,.45);
+  transition:transform .05s,background .1s}
+.wk-tap:active{transform:scale(.985);background:radial-gradient(circle at 50% 35%,rgba(76,175,80,.34),rgba(76,175,80,.10))}
+[data-theme="dark"] .wk-tap{color:#a5e887;border-color:rgba(140,200,120,.42)}
+.wk-tap-face{font-size:46px;line-height:1}
+.wk-tap-txt{font-size:16px;font-weight:bold}
+.wk-float{position:absolute;font-weight:bold;color:#ff9800;font-size:15px;pointer-events:none;animation:wkup .62s ease-out forwards}
+@keyframes wkup{from{transform:translateY(0);opacity:1}to{transform:translateY(-52px);opacity:0}}
+.wk-note{margin-top:10px;font-size:12px;color:var(--panel-dim);text-align:center}
 </style>
 </head>
 <body>
@@ -378,7 +400,7 @@ h1{color:var(--title);letter-spacing:1px}
     <button class="btn-clean" onclick="clean()">🫧 洗澡</button>
     <button class="btn-play" onclick="play()">💗 陪玩</button>
     <button class="btn-game" onclick="startMiniGame()">🎮 捉虫赚钱</button>
-    <button class="btn-work" onclick="goWork()">💼 打工</button>
+    <button class="btn-work" onclick="goWork()">💼 打工挑战</button>
     <button class="btn-board" onclick="openRecords()">📊 我的战绩</button>
     <button class="btn-stock" onclick="openMkt('all')">📈 蛙股交易所 (富贵险中求)</button>
   </div>
@@ -405,6 +427,20 @@ h1{color:var(--title);letter-spacing:1px}
   <div class="rec-actions"><button class="rec-dl" onclick="downloadRecordImage()">⬇️ 下载图片</button><button class="rec-cp" onclick="copyRecordText()">📋 复制文本</button></div>
 </div></div>
 
+<!-- 打工挑战 -->
+<div id="work"><div class="wk-win">
+  <div class="panel-head"><span>💼 打工挑战</span><button class="panel-x" onclick="endWork()">✕</button></div>
+  <div class="wk-body">
+    <div class="wk-top"><span>剩余 <b id="wk-time">10.0</b>s</span><span>点击 <b id="wk-taps">0</b> 次</span><span>预计 <b id="wk-coins">0</b> 金币</span></div>
+    <div class="wk-bar-wrap"><div class="wk-bar" id="wk-bar"></div></div>
+    <div class="wk-tap" id="wk-tap" onpointerdown="tapWork(event)">
+      <div class="wk-tap-face">👆</div>
+      <div class="wk-tap-txt">使劲点！</div>
+      <div style="font-size:12px;opacity:.75">10 秒内点得越多赚得越多</div>
+    </div>
+    <div class="wk-note" id="wk-note">每点 +1 金币 · 25 次 +20% · 40 次 +50% · 60 次 双倍</div>
+  </div>
+</div></div>
 <!-- 设置中心 -->
 <div id="set"><div class="panel">
   <div class="panel-head"><span>⚙️ 设置中心</span><button class="panel-x" onclick="closeSet()">✕</button></div>
@@ -542,7 +578,8 @@ const Sfx=(function(){
     swoosh(){noise(0.18,0.09,0,2400,500,'bandpass');},
     ad(){[440,554,659,880].forEach((f,i)=>tone(f,f,0.12,'square',0.11,i*0.06));},
     tick(){tone(1320,1320,0.03,'square',0.05);},
-    sel(){tone(660,900,0.06,'triangle',0.11);}
+    sel(){tone(660,900,0.06,'triangle',0.11);},
+    clack(){tone(720+Math.random()*180,980,0.03,'square',0.07);}
   };
   return {
     play(name){if(!on)return;const f=LIB[name];if(f)f();},
@@ -1099,6 +1136,7 @@ function resetSave(){
 document.addEventListener('keydown',function(e){
   if(e.key!=='Escape')return;
   if(document.getElementById('editor').style.display==='flex')closeEditor();
+  else if(document.getElementById('work').style.display==='flex')endWork();
   else if(document.getElementById('set').style.display==='flex')closeSet();
 });
 
@@ -1111,9 +1149,65 @@ function frogJump(){const f=document.getElementById('frog-img');f.classList.remo
 document.getElementById('frog-img').addEventListener('animationend',function(){this.classList.remove('jumping');this.classList.add('breathing');});
 
 let workBusy=false;
-function goWork(){if(workBusy)return showBubble('搬砖中…');if(S.hunger<15)return showBubble('太饿了，先喂我~');
-  workBusy=true;frogJump();Sfx.play('work');showBubble('努力打工中…');setTimeout(()=>{const e=15+Math.floor(Math.random()*26)+S.level*2;
-  S.coins+=e;S.hunger=Math.max(0,S.hunger-8);S.happy=Math.max(0,S.happy-4);addExp(10);S.totalEarned+=e;S.workCount=(S.workCount||0)+1;workBusy=false;Sfx.play('coin');showBubble('打工赚了'+e+'金币！');updateUI();saveGame();},1500);}
+let wkT=null,wkTaps=0,wkUnit=1,wkStart=0,wkRunning=false;
+function workUnit(){return 1+Math.floor(S.level/5);}
+function wkMul(){return wkTaps>=60?2:wkTaps>=40?1.5:wkTaps>=25?1.2:1;}
+function wkCoins(){return Math.round(wkTaps*wkUnit*wkMul());}
+function goWork(){
+  if(wkRunning)return showBubble('正在打工中…');
+  if(S.hunger<15)return showBubble('太饿了，先喂我~');
+  wkTaps=0;wkUnit=workUnit();wkRunning=true;wkStart=performance.now();
+  document.getElementById('work').style.display='flex';
+  document.getElementById('wk-time').innerText='10.0';
+  document.getElementById('wk-taps').innerText='0';
+  document.getElementById('wk-coins').innerText='0';
+  document.getElementById('wk-bar').style.width='100%';
+  document.getElementById('wk-note').innerHTML='每点 +'+wkUnit+' 金币 · 25 次 +20% · 40 次 +50% · 60 次 双倍';
+  frogJump();Sfx.play('work');
+  clearInterval(wkT);
+  wkT=setInterval(function(){
+    const left=Math.max(0,10000-(performance.now()-wkStart));
+    document.getElementById('wk-time').innerText=(left/1000).toFixed(1);
+    document.getElementById('wk-bar').style.width=(left/100).toFixed(1)+'%';
+    if(left<=0)endWork();
+  },50);
+}
+function tapWork(e){
+  if(!wkRunning)return;
+  if(e){if(e.preventDefault)e.preventDefault();if(e.stopPropagation)e.stopPropagation();}
+  wkTaps++;
+  document.getElementById('wk-taps').innerText=wkTaps;
+  document.getElementById('wk-coins').innerText=wkCoins();
+  Sfx.play('clack');
+  try{if(navigator.vibrate)navigator.vibrate(8);}catch(_){}
+  const area=document.getElementById('wk-tap');
+  if(area){
+    const f=document.createElement('span');f.className='wk-float';f.innerText='+'+(wkUnit*wkMul());
+    const r=area.getBoundingClientRect();
+    const x=e&&e.clientX?e.clientX-r.left:r.width/2;
+    const y=e&&e.clientY?e.clientY-r.top:r.height/2;
+    f.style.left=Math.max(4,Math.min(r.width-30,x-8+Math.random()*12))+'px';
+    f.style.top=Math.max(4,y-12)+'px';
+    area.appendChild(f);setTimeout(function(){if(f.parentNode)f.parentNode.removeChild(f);},650);
+    if(wkTaps===25||wkTaps===40||wkTaps===60){
+      showBubble(wkTaps===60?'🔥 双倍加成！':(wkTaps===40?'🔥 +50% 加成！':'⚡ +20% 加成！'));
+      Sfx.play('levelup');
+    }
+  }
+}
+function endWork(){
+  if(!wkRunning)return;
+  wkRunning=false;clearInterval(wkT);wkT=null;
+  document.getElementById('work').style.display='none';
+  const taps=wkTaps,mul=wkMul(),earn=Math.round(taps*wkUnit*mul);
+  if(taps<=0){Sfx.play('tap');showBubble('一次都没点…下次加油');return;}
+  S.coins+=earn;S.totalEarned+=earn;S.workCount=(S.workCount||0)+1;
+  S.hunger=Math.max(0,S.hunger-8);S.happy=Math.max(0,S.happy-4);
+  addExp(5+Math.floor(taps/4));
+  Sfx.play(taps>=60?'bigwin':'coin');
+  showBubble('💪 '+taps+' 次点击'+(mul>1?' ×'+mul:'')+'，赚了 '+earn+' 金币！');
+  updateUI();saveGame();
+}
 
 let gi,gs=0;
 function startMiniGame(){document.getElementById('mini-game-area').style.display='block';Sfx.play('swoosh');gs=0;document.getElementById('game-score').innerText='得分: 0';spawnBug();gi=setInterval(spawnBug,700);}
