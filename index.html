@@ -364,7 +364,73 @@ h1{color:var(--title);letter-spacing:1px}
 .wk-float{position:absolute;font-weight:bold;color:#ff9800;font-size:15px;pointer-events:none;animation:wkup .62s ease-out forwards}
 @keyframes wkup{from{transform:translateY(0);opacity:1}to{transform:translateY(-52px);opacity:0}}
 .wk-note{margin-top:10px;font-size:12px;color:var(--panel-dim);text-align:center}
+/* ===== 白天模式：交易所 / 战绩等「终端风」深色面板一起转亮 ===== */
+:root:not([data-theme="dark"]){color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark}
+:root:not([data-theme="dark"]) #mkt,:root:not([data-theme="dark"]) #rec{background:rgba(232,240,246,.72)}
+:root:not([data-theme="dark"]) .mkt-win{background:#fff;border-color:#d7e2ea;color:#33414d;box-shadow:0 20px 48px rgba(20,40,60,.2)}
+:root:not([data-theme="dark"]) .mkt-title{background:linear-gradient(180deg,#f8fbfd,#e9eff5);color:#2e7d32;border-bottom-color:#d7e2ea}
+:root:not([data-theme="dark"]) .mkt-x{color:#4a5560}
+:root:not([data-theme="dark"]) .tab,:root:not([data-theme="dark"]) .period,:root:not([data-theme="dark"]) .lev,:root:not([data-theme="dark"]) .opt{background:#eef3f7;color:#66727e}
+:root:not([data-theme="dark"]) .tab.on,:root:not([data-theme="dark"]) .period.on{background:#fff;color:#2e7d32;box-shadow:0 1px 4px rgba(20,40,60,.1)}
+:root:not([data-theme="dark"]) .tab.on::after,:root:not([data-theme="dark"]) .period.on::after{background:#2e7d32}
+:root:not([data-theme="dark"]) .mkt-meta{color:#7b8794}
+:root:not([data-theme="dark"]) .mkt-win th{color:#7b8794;border-bottom-color:#e3e9ef}
+:root:not([data-theme="dark"]) .mkt-win td{border-bottom-color:#eef2f6}
+:root:not([data-theme="dark"]) tr.row:hover{background:#f2f7fa}
+:root:not([data-theme="dark"]) .tk-name{color:#1f2a33}
+:root:not([data-theme="dark"]) .tk-code{color:#93a1ae}
+:root:not([data-theme="dark"]) .up{color:#d64545}
+:root:not([data-theme="dark"]) .down{color:#2e9e57}
+:root:not([data-theme="dark"]) .flat{color:#8b97a3}
+:root:not([data-theme="dark"]) .star{color:#b3bdc7}
+:root:not([data-theme="dark"]) .star.on{color:#f2a900}
+:root:not([data-theme="dark"]) .empty{color:#93a1ae}
+:root:not([data-theme="dark"]) .empty-btn{background:#e8eef3;color:#33414d}
+:root:not([data-theme="dark"]) .mkt-foot{background:#f6f9fc;border-top-color:#e3e9ef}
+:root:not([data-theme="dark"]) .mkt-foot .lbl{color:#7b8794}
+:root:not([data-theme="dark"]) .back{color:#33414d}
+:root:not([data-theme="dark"]) .d-name{color:#1f2a33}
+:root:not([data-theme="dark"]) .d-sub{color:#7b8794}
+:root:not([data-theme="dark"]) .d-price{color:#1f2a33}
+:root:not([data-theme="dark"]) .d-chg{background:#fdeaea;color:#c62828}
+:root:not([data-theme="dark"]) .d-chg.dn{background:#e6f6ea;color:#2e7d32}
+:root:not([data-theme="dark"]) .chart-meta{color:#4a5560}
+:root:not([data-theme="dark"]) .chart-meta b{color:#c62828}
+:root:not([data-theme="dark"]) #kline{background:#fbfdfb;border-color:#dfe8e2}
+:root:not([data-theme="dark"]) .chart-foot{color:#7b8794}
+:root:not([data-theme="dark"]) .pos-col{background:#f4f7fa}
+:root:not([data-theme="dark"]) .pos-col h4{color:#4a5560;border-bottom-color:#e3e9ef}
+:root:not([data-theme="dark"]) .pos-empty{color:#93a1ae}
+:root:not([data-theme="dark"]) .kv{color:#4a5560}
+:root:not([data-theme="dark"]) .trade{border-top-color:#e3e9ef}
+:root:not([data-theme="dark"]) .trade-row{color:#66727e}
+:root:not([data-theme="dark"]) .qty{background:#fff;border-color:#d6e0e8;color:#1f2a33}
+:root:not([data-theme="dark"]) .lev.on{background:#ede7f6;color:#5e35b1;box-shadow:inset 0 0 0 1px #b39ddb}
+:root:not([data-theme="dark"]) .buy-btn{background:#c62828}
+:root:not([data-theme="dark"]) .sell-btn{background:#2e7d32}
+:root:not([data-theme="dark"]) .lev-warn{background:#fdecec;color:#c62828}
+:root:not([data-theme="dark"]) .form-box{background:#f6f9fb}
+:root:not([data-theme="dark"]) .form-box label{color:#66727e}
+:root:not([data-theme="dark"]) .form-box input,:root:not([data-theme="dark"]) .form-box select{background:#fff;border-color:#d6e0e8;color:#1f2a33}
+:root:not([data-theme="dark"]) .opt.on{background:#fff;color:#2e7d32}
+:root:not([data-theme="dark"]) .ipo-btn{background:#ede7f6;color:#5e35b1}
+:root:not([data-theme="dark"]) .rank-row{border-bottom-color:#eef2f6}
+:root:not([data-theme="dark"]) .rank-no{color:#93a1ae}
+:root:not([data-theme="dark"]) .rank-name{color:#1f2a33}
+:root:not([data-theme="dark"]) .rank-w{color:#c58a00}
+:root:not([data-theme="dark"]) .rank-row.me{background:#f3eefc}
+:root:not([data-theme="dark"]) .rank-row.me .rank-name{color:#5e35b1}
+:root:not([data-theme="dark"]) .rec-actions{background:#f6f9fc;border-top-color:#e3e9ef}
+:root:not([data-theme="dark"]) .rec-dl{background:#ede7f6;color:#5e35b1}
+:root:not([data-theme="dark"]) .rec-cp{background:#e6f6ea;color:#2e7d32}
+:root:not([data-theme="dark"]) .rec-group h4{color:#2e7d32;border-bottom-color:#e3e9ef}
+:root:not([data-theme="dark"]) .rec-kv{color:#4a5560;border-bottom-color:#eef2f6}
+:root:not([data-theme="dark"]) .rec-kv b{color:#1f2a33}
+:root:not([data-theme="dark"]) .rec-hero .nw{color:#c58a00}
+:root:not([data-theme="dark"]) .rec-hero .sub{color:#7b8794}
 </style>
+
 </head>
 <body>
 <div class="game-container">
@@ -635,6 +701,8 @@ function applyTheme(t){
   lsSet('froggyTheme',dark?'dark':'light');
   const b=document.getElementById('theme-btn');if(b)b.innerText=dark?'☀️':'🌙';
   syncSetUI();
+  try{const mk=document.getElementById('mkt');if(mk&&mk.style.display==='flex')renderMkt();}catch(e){}
+  try{const rc=document.getElementById('rec');if(rc&&rc.style.display==='flex')renderRecord();}catch(e){}
 }
 function initTheme(){
   let t=lsGet('froggyTheme');
@@ -825,15 +893,18 @@ function drawKline(cv,candles,cur){
   const ctx=cv.getContext('2d');const W=cv.width,H=cv.height;ctx.clearRect(0,0,W,H);
   let hi=-1e9,lo=1e9;candles.forEach(c=>{hi=Math.max(hi,c.h);lo=Math.min(lo,c.l);});
   const pad=(hi-lo)*0.08||1;hi+=pad;lo-=pad;const Y=v=>H-(v-lo)/(hi-lo)*H;
-  ctx.strokeStyle='#243b33';ctx.fillStyle='#6d7f77';ctx.font='10px monospace';ctx.lineWidth=1;
+  const dk=document.documentElement.getAttribute('data-theme')==='dark';
+  const PC=dk?{grid:'#243b33',lab:'#6d7f77',up:'#ff5d5d',dn:'#57d97a',line:'#d8b45a',tagBg:'#3a3320',tagFg:'#f0d080'}
+           :{grid:'#dbe8e0',lab:'#6b7785',up:'#d64545',dn:'#2e9e57',line:'#c9a227',tagBg:'#fdf3cf',tagFg:'#8a6d1b'};
+  ctx.strokeStyle=PC.grid;ctx.fillStyle=PC.lab;ctx.font='10px monospace';ctx.lineWidth=1;
   for(let i=0;i<=4;i++){const y=12+i*(H-24)/4;ctx.beginPath();ctx.moveTo(4,y);ctx.lineTo(W-44,y);ctx.stroke();
     const val=hi-(hi-lo)*i/4;ctx.fillText(val.toFixed(2),W-40,y+3);}
   const slot=(W-46)/candles.length;const bw=Math.max(2,slot*0.6);
-  candles.forEach((c,i)=>{const cx=4+slot*(i+0.5);const up=c.c>=c.o;ctx.strokeStyle=ctx.fillStyle=up?'#ff5d5d':'#57d97a';
+  candles.forEach((c,i)=>{const cx=4+slot*(i+0.5);const up=c.c>=c.o;ctx.strokeStyle=ctx.fillStyle=up?PC.up:PC.dn;
     ctx.beginPath();ctx.moveTo(cx,Y(c.h));ctx.lineTo(cx,Y(c.l));ctx.stroke();
     const y1=Y(Math.max(c.o,c.c)),y2=Y(Math.min(c.o,c.c));ctx.fillRect(cx-bw/2,y1,bw,Math.max(1,y2-y1));});
-  ctx.strokeStyle='#d8b45a';ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(4,Y(cur));ctx.lineTo(W-46,Y(cur));ctx.stroke();ctx.setLineDash([]);
-  ctx.fillStyle='#3a3320';ctx.fillRect(W-44,Y(cur)-8,44,15);ctx.fillStyle='#f0d080';ctx.fillText(cur.toFixed(2),W-42,Y(cur)+3);
+  ctx.strokeStyle=PC.line;ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(4,Y(cur));ctx.lineTo(W-46,Y(cur));ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle=PC.tagBg;ctx.fillRect(W-44,Y(cur)-8,44,15);ctx.fillStyle=PC.tagFg;ctx.fillText(cur.toFixed(2),W-42,Y(cur)+3);
 }
 
 function updateUI(){
