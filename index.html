@@ -6,6 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#a8edea">
 <title>我的暴富小跳蛙</title>
+<style>.lb-ava{display:inline-block;width:20px;height:20px;border-radius:50%;background-size:cover;background-position:center;vertical-align:-4px;margin-right:6px;background-color:#dfe8ef}</style>
 <style>
 :root{
   --bg-gradient:linear-gradient(135deg,#a8edea 0%,#fed6e3 100%);
@@ -558,6 +559,17 @@ h1{color:var(--title);letter-spacing:1px}
 .track-opt:active{transform:scale(.97)}
 .track-opt.on{background:var(--seg-on);color:var(--seg-on-fg);border-color:#2e7d32;font-weight:bold;box-shadow:0 1px 4px rgba(46,125,50,.18)}
 :root[data-theme="dark"] .track-opt.on{border-color:#4bd6a0;box-shadow:none}
+#unlock{position:fixed;inset:0;background:rgba(16,20,25,.62);z-index:86;display:none;align-items:center;justify-content:center;padding:12px}
+.unlock-win{width:430px;max-width:94vw;max-height:92vh;overflow:auto;background:var(--panel-bg);color:var(--text);border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.unlock-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--panel-line);font-weight:700}
+.unlock-body{padding:14px 16px}
+.unlock-tip{font-size:13px;line-height:1.65;color:var(--panel-dim);margin-bottom:8px}
+.ur{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px dashed var(--panel-line);font-size:14px}
+.ur .ok{color:#2e9e57;font-weight:700}
+.ur .no{color:#d33;font-weight:700}
+.unlock-btns{display:flex;gap:8px;margin-top:14px}
+.unlock-btns .set-btn{flex:1}
+.lb-tag{display:inline-block;margin-left:6px;padding:0 5px;border-radius:5px;font-size:10px;line-height:16px;background:#fb7299;color:#fff;vertical-align:1px}
 </style>
 
 <link rel="manifest" href="manifest.webmanifest">
@@ -722,6 +734,12 @@ h1{color:var(--title);letter-spacing:1px}
 </div></div>
 
 <!-- 创建桌面快捷方式 -->
+<div id="unlock">
+  <div class="unlock-win">
+    <div class="unlock-head"><span>🔒 B站专属玩法</span><button class="panel-x" onclick="closeUnlock()">✕</button></div>
+    <div class="unlock-body" id="unlock-body"></div>
+  </div>
+</div>
 <div id="install"><div class="panel">
   <div class="panel-head"><span>📲 创建桌面快捷方式</span><button class="panel-x" onclick="closeInstall()">✕</button></div>
   <div class="panel-body" id="install-body"></div>
@@ -994,7 +1012,7 @@ let S={
   watch:[],positions:[],realized:0,companies:[],gameStart:Date.now(),totalEarned:0,totalSpent:0,liquidationCount:0,bestSingleProfit:0,playSeconds:0,loginCount:0,workCount:0,bugIncome:0,adCount:0,savedAt:0,ui:{w:392,h:0,dx:0,dy:0},bgmTrack:'frog'
 };
 const SAVE_KEY='froggySaveV5';
-const SAVE_URL='';/* 公网版：不连本机存档服务，存档走浏览器本地 */
+const SAVE_URL=(function(){try{var h=location.hostname;return (h==='127.0.0.1'||h==='localhost'||h==='')?'http://127.0.0.1:8777/api/save':'';}catch(e){return '';}})();
 const SEED_SAVE=null;/*__SEED_SAVE__*/
 let TICK={};
 let NPC=[];
@@ -1033,7 +1051,7 @@ function buildNPC(){
 function npcNet(t){const hrs=(t-S.gameStart)/3600000;return NPC.map(n=>({name:n.name,w:n.base+n.growth*hrs}));}
 
 function saveGame(touch){S.lastTime=Date.now();if(touch!==false)S.savedAt=Date.now();try{const o={};for(const k in S){if(k==='imageSrc'||k==='imageRaw'||k==='imageCut')continue;o[k]=S[k];}
-  localStorage.setItem(SAVE_KEY,JSON.stringify(o));}catch(e){}try{cloudPush();}catch(e){}try{lbPublish(false);}catch(e){}}
+  localStorage.setItem(SAVE_KEY,JSON.stringify(o));}catch(e){}try{cloudPush();}catch(e){}try{lbPublish(false);}catch(e){}try{toyCloudSave(false);}catch(e){}try{toySubmit(false);}catch(e){}}
 function saveImg(){try{localStorage.setItem('froggyImgV5',JSON.stringify({src:S.imageSrc||'',raw:S.imageRaw||'',cut:S.imageCut||'',tr:S.frogTransform||null}));}catch(e){}}
 /* ===== 外部存档：每 5 秒写入本机存档服务（/sdcard/dsh/savedata/froggy.json） ===== */
 let cloud={ok:false,at:0,push:0,fail:0,busy:false,ready:false,seenAt:0};
@@ -1068,7 +1086,7 @@ function cloudPush(){
       if(cloud.fail===3&&!cloud.ok&&!cloud.warned){cloud.warned=true;try{toast('⚠️ 存档服务没连上，这局的进度可能存不下来');}catch(e){}}});
 }
 function cloudLoad(base){
-  if(!SAVE_URL)return Promise.resolve();
+  if(!SAVE_URL)return Promise.resolve(null);
   return fetch(SAVE_URL,{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(o){
     if(!o||!o.state||typeof o.state.coins==='undefined')return;
     const t=o.savedAt||o.state.savedAt||0;
@@ -1086,6 +1104,7 @@ function boot(){
 }
 function updateCloudUI(){
   const el=document.getElementById('cloud-note');if(!el)return;
+  if(TOY.storeOk){const d=new Date(Date.now());el.innerHTML='☁️ 存档已同步到 B站云端 · '+d.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});return;}
   if(!SAVE_URL){el.innerHTML='💾 存档：保存在本浏览器（换设备或清缓存会丢失）';return;}
   if(cloud.ok){const d=new Date(cloud.at||Date.now());el.innerHTML='☁️ 自动存盘：已写入本机存档 · '+d.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});}
   else el.innerHTML='☁️ 自动存盘：未连上存档服务（打开 http://127.0.0.1:8777/ 即启用）';
@@ -1737,7 +1756,7 @@ function importUIFile(ev){
 
 
 /* ===== 设置中心 ===== */
-function openSet(){try{document.getElementById('set-nick').value=S.name;updateLbUI();}catch(e){}syncSetUI();updateSetNote();updateCloudUI();updateInstallNote();Sfx.play('swoosh');document.getElementById('set').style.display='flex';}
+function openSet(){try{var ni=document.getElementById('set-nick');ni.value=S.name;if(TOY.rankOk){ni.disabled=true;ni.placeholder='跟随 B站昵称';ni.value=toyNick();}updateLbUI();}catch(e){}syncSetUI();updateSetNote();updateCloudUI();updateInstallNote();Sfx.play('swoosh');document.getElementById('set').style.display='flex';}
 function closeSet(){Sfx.play('swoosh');document.getElementById('set').style.display='none';}
 function updateSetNote(){
   const el=document.getElementById('set-note');if(!el)return;
@@ -1826,6 +1845,7 @@ function workUnit(){return 1+Math.floor(S.level/5);}
 function wkMul(){return wkTaps>=60?2:wkTaps>=40?1.5:wkTaps>=25?1.2:1;}
 function wkCoins(){return Math.round(wkTaps*wkUnit*wkMul());}
 function goWork(){
+  if(needUnlock()){showUnlock('work');return;}
   if(wkRunning)return showBubble('正在打工中…');
   if(S.hunger<15)return showBubble('太饿了，先喂我~');
   wkTaps=0;wkUnit=workUnit();wkRunning=true;wkStart=performance.now();
@@ -1894,7 +1914,7 @@ function endMiniGame(e){if(e&&e.target&&e.target.classList.contains('bug'))retur
 
 let mktView='all',mktCurCode=null,mktPeriod='1d',tradeLev=1;
 let recordOpen=false;
-function openMkt(v){mktView=v;Sfx.play('swoosh');renderMkt();document.getElementById('mkt').style.display='flex';}
+function openMkt(v){if(needUnlock()){showUnlock('mkt');return;}mktView=v;Sfx.play('swoosh');renderMkt();document.getElementById('mkt').style.display='flex';}
 function closeMkt(){document.getElementById('mkt').style.display='none';Sfx.play('swoosh');mktCurCode=null;}
 function chg(v){if(v>0.0001)return '<span class="up">+'+v.toFixed(2)+'%</span>';if(v<-0.0001)return '<span class="down">'+v.toFixed(2)+'%</span>';return '<span class="flat">0.00%</span>';}
 function allTickers(){return Object.values(TICK);}
@@ -2068,6 +2088,155 @@ function boardHTML(){const nw=netWorth();const list=npcNet(Date.now());list.push
 }
 
 
+/* ===== B站 Toy SDK：排行榜 / 云存档 ===== */
+const TOY={checked:false,rankOk:false,storeOk:false,remote:[],my:null,profile:null,sub:0,busy:false,pending:false,storeBusy:false,storeAt:0,storePending:false,loading:false};
+const TOY_SCORE_MAX=16777215,TOY_CHUNK=900,TOY_KEYS=110;
+function toyHas(){try{return !!(window.toy&&typeof window.toy.getRankList==='function');}catch(e){return false;}}
+function toyScore(){try{var v=Math.round(netWorth());return Math.max(0,Math.min(TOY_SCORE_MAX,v));}catch(e){return 0;}}
+function toyNick(){return String((TOY.profile&&TOY.profile.nickname)||S.name||'小蛙').slice(0,16);}
+function toyAvatar(){return (TOY.profile&&TOY.profile.avatar)||'';}
+function toyLoadSdk(){
+  try{
+    return; /* 公网版不加载 B站 Toy SDK */
+    if(window.__toySdkLoading)return;
+    window.__toySdkLoading=true;
+    var s=document.createElement('script');s.src='//s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js';s.async=true;
+    s.onload=function(){try{toyInit();}catch(e){}};
+    document.head.appendChild(s);
+  }catch(e){}
+}
+function toyInit(){
+  if(TOY.checked)return Promise.resolve(TOY.rankOk);
+  TOY.checked=true;
+  function wait(ms){return new Promise(function(r){setTimeout(r,ms);});}
+  function poll(n){if(toyHas())return Promise.resolve(true);if(n<=0)return Promise.resolve(false);return wait(200).then(function(){return poll(n-1);});}
+  return poll(toyHas()?0:25).then(function(ok){
+    if(!ok){TOY.checked=false;return false;}
+    var t=window.toy;TOY.sdk=t;
+    return Promise.all([
+      t.isSupport('getRankList').catch(function(){return false;}),
+      t.isSupport('getCloudStorage').catch(function(){return false;})
+    ]).then(function(r){
+      TOY.rankOk=!!r[0];TOY.storeOk=!!r[1];
+      var p=(TOY.rankOk?t.getUserProfile().catch(function(){return null;}):Promise.resolve(null));
+      return p.then(function(prof){
+        if(prof&&prof.nickname){TOY.profile=prof;try{S.name=String(prof.nickname).slice(0,10);}catch(e){}}
+        try{if(TOY.rankOk){toyLbRefresh();toySubmit(true);}}catch(e){}
+        try{if(TOY.storeOk)toyCloudLoad();}catch(e){}
+        try{unlockLoad();if(TOY.rankOk)unlockCheck(true);}catch(e){}
+        try{if(t.onPageClose&&TOY.storeOk)t.onPageClose(function(){try{toyCloudSave(true);}catch(e){}});}catch(e){}
+        try{
+          if(TOY.rankOk){
+            setInterval(function(){if(!document.hidden)toyLbRefresh();},30000);
+            setInterval(function(){if(!document.hidden)toySubmit(false);},60000);
+          }
+        }catch(e){}
+        try{updateLbUI();}catch(e){}
+        return true;
+      });
+    });
+  }).catch(function(){return false;});
+}
+function toySubmit(force){
+  if(!TOY.rankOk||!TOY.sdk)return;
+  var now=Date.now();
+  if(!force&&now-(TOY.sub||0)<60000)return;
+  if(TOY.busy){TOY.pending=true;return;}
+  TOY.busy=true;TOY.sub=now;
+  TOY.sdk.submitScore({board:1,score:toyScore()}).then(function(r){
+    TOY.busy=false;
+    if(r&&typeof r.score==='number'&&TOY.my)TOY.my.score=r.score;
+    if(TOY.pending){TOY.pending=false;setTimeout(function(){toySubmit(true);},1500);}
+  }).catch(function(){TOY.busy=false;});
+}
+function toyLbRefresh(){
+  if(!TOY.rankOk||!TOY.sdk)return Promise.resolve();
+  return Promise.all([
+    TOY.sdk.getRankList({board:1,period:'all',limit:100}).catch(function(){return null;}),
+    TOY.sdk.getMyRank({board:1,period:'all'}).catch(function(){return null;})
+  ]).then(function(r){
+    var list=r[0],mine=r[1];
+    if(mine&&typeof mine.ranked!=='undefined')TOY.my=mine;
+    if(Array.isArray(list)){
+      TOY.remote=list.filter(function(x){return x&&typeof x.score==='number';}).map(function(x){
+        return {id:'t'+x.rank,name:String(x.nickname||'无名小蛙').slice(0,16),w:Number(x.score)||0,lv:0,rank:Number(x.rank)||0,avatar:x.avatar||'',me:!!(TOY.my&&TOY.my.ranked&&TOY.my.rank===x.rank)};
+      });
+    }
+    try{updateLbUI();}catch(e){}
+  }).catch(function(){});
+}
+function toyRows(){
+  var rows=TOY.remote.slice();
+  if(!rows.some(function(x){return x.me;})){
+    rows.push({id:'me',name:toyNick(),w:netWorth(),lv:S.level,rank:0,avatar:toyAvatar(),me:true});
+  }
+  return rows;
+}
+function renderBoardToy(box){
+  var players=toyRows();
+  var mine=TOY.my||{};
+  var rankTxt=mine.ranked?('B站第 '+mine.rank+' 名'):'暂未上榜';
+  var h='<div class="lb-hero"><div class="lb-lbl">💎 我的身价净值</div><div class="lb-nw">🪙 '+fmt(netWorth())+'</div>'+
+    '<div class="lb-sub">'+esc(toyNick())+' · Lv.'+S.level+' · '+rankTxt+' / 榜上 '+players.length+' 位</div></div>';
+  h+='<div class="lb-status on">🏆 已连接 B站 Toy 排行榜 · 按身价历史最高分排名</div>';
+  h+='<div class="lb-sec">🌐 玩家身价榜</div>';
+  if(players.length<=1)h+='<div class="lb-empty">还没有别的玩家上榜 —— 分享给朋友一起冲榜！</div>';
+  players.slice(0,50).forEach(function(x,i){
+    var no=x.rank||(i+1);
+    var medal=no===1?'🥇':no===2?'🥈':no===3?'🥉':no;
+    h+='<div class="rank-row'+(x.me?' me':'')+'"><div class="rank-no"><span class="medal">'+medal+'</span></div>'+
+      '<div class="rank-name">'+(x.avatar?'<i class="lb-ava" style="background-image:url('+x.avatar+')"></i>':'')+esc(x.name)+(x.me?'（你）':'')+'</div>'+
+      '<div class="rank-w">🪙 '+fmtI(x.w)+'</div></div>';
+  });
+  var npcs=npcNet(Date.now()).slice().sort(function(a,b){return b.w-a.w;});
+  h+='<div class="lb-sec">🤖 本机对手榜（AI）</div>';
+  npcs.forEach(function(x,i){
+    var medal=i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1);
+    h+='<div class="rank-row"><div class="rank-no"><span class="medal">'+medal+'</span></div><div class="rank-name">'+esc(x.name)+'</div><div class="rank-w">🪙 '+fmtI(x.w)+'</div></div>';
+  });
+  h+='<div class="lb-tip">身价 = 金币 + 持仓净值 + 公司市值。排行榜由 B站 Toy 平台提供，记录每位玩家的历史最高身价；超过 1677 万按上限计。</div>';
+  box.innerHTML=h;
+}
+function toyCloudSave(force){
+  if(!TOY.storeOk||!TOY.sdk)return;
+  var now=Date.now();
+  if(!force&&now-(TOY.storeAt||0)<8000)return;
+  if(TOY.storeBusy){TOY.storePending=true;return;}
+  var json='';
+  try{var p=savePayload();p.images=undefined;json=JSON.stringify(p);}catch(e){return;}
+  var parts=[];for(var i=0;i<json.length;i+=TOY_CHUNK)parts.push(json.slice(i,i+TOY_CHUNK));
+  if(parts.length>TOY_KEYS)return;
+  var items={n:String(parts.length),t:String(S.savedAt||Date.now())};
+  for(var j=0;j<parts.length;j++)items['s'+j]=parts[j];
+  TOY.storeBusy=true;TOY.storeAt=now;
+  TOY.sdk.setCloudStorage(items).then(function(){TOY.storeBusy=false;if(TOY.storePending){TOY.storePending=false;setTimeout(function(){toyCloudSave(true);},2000);}}).catch(function(){TOY.storeBusy=false;});
+}
+function toyCloudLoad(){
+  if(!TOY.storeOk||!TOY.sdk)return Promise.resolve(false);
+  if(TOY.loading)return Promise.resolve(false);
+  TOY.loading=true;
+  return TOY.sdk.getCloudStorage().then(function(all){
+    TOY.loading=false;
+    if(!all||!all.n)return false;
+    var n=Math.min(TOY_KEYS,parseInt(all.n,10)||0);
+    var str='';
+    for(var i=0;i<n;i++){if(typeof all['s'+i]!=='string')return false;str+=all['s'+i];}
+    var o=null;try{o=JSON.parse(str);}catch(e){return false;}
+    if(!o||!o.state)return false;
+    var stale=Object.keys(all).filter(function(k){return /^s[0-9]+$/.test(k)&&(parseInt(k.slice(1),10)||0)>=n;});
+    if(stale.length&&TOY.sdk.removeCloudStorage)TOY.sdk.removeCloudStorage(stale).catch(function(){});
+    var t=Number(o.savedAt||o.state.savedAt||0);
+    if(t>(Number(S.savedAt||0)+500)){
+      if(applyPayload({state:o.state,images:null})){
+        try{updateUI();}catch(e){}
+        try{toast('☁️ 已从 B站云端恢复进度');}catch(e){}
+        try{toyCloudSave(true);}catch(e){}
+      }
+    }
+    return true;
+  }).catch(function(){TOY.loading=false;return false;});
+}
+
 /* ===== 联机排行榜：ntfy 公共频道（免注册，消息保留约 12 小时） ===== */
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 const LB_TOPIC='froggy_lb_yui638_v3';
@@ -2147,26 +2316,35 @@ function lbPublishCo(force){
     return fetch(LB_URL,{method:'POST',body:body,cache:'no-store'}).then(function(r){return r.ok;}).catch(function(){return false;});
   })).then(function(){lb.cbusy=false;}).catch(function(){lb.cbusy=false;});
 }
-function lbMine(){return {id:lb.dev,n:String(S.name||'小蛙').slice(0,10),v:Math.round(netWorth()*100)/100,lv:S.level,c:(S.companies||[]).length,t:Date.now()};}
+function lbMine(){return {b:TOY.rankOk?1:0,id:lb.dev,n:String(S.name||'小蛙').slice(0,10),v:Math.round(netWorth()*100)/100,lv:S.level,c:(S.companies||[]).length,t:Date.now()};}
 function lbEntries(){
-  const nw=netWorth(), meName=String(S.name||'小蛙');
-  /* 过滤掉「刚装上、一分钱没赚」的条目，避免测试/新装设备刷出一堆同名 1,000 */
-  const rows=lb.list.filter(function(x){return x.id!==lb.dev&&!(Number(x.v)<=1000.5&&Number(x.lv||1)<=1&&!Number(x.c||0));}).map(function(x){return {id:x.id,name:x.n,w:x.v,lv:x.lv,me:false};});
-  rows.push({id:lb.dev,name:meName,w:nw,lv:S.level,me:true});
-  /* 同名合并：只显示一条（取最高身价），避免同一部手机多次重装/换存档后刷出一堆同名条目 */
-  const map={}, out=[];
+  var nw=netWorth(), meName=String(S.name||"小蛙");
+  var rows=[];
+  if(TOY.rankOk){(TOY.remote||[]).forEach(function(x){
+    rows.push({id:x.id,name:String(x.name||"").slice(0,16),w:Number(x.w)||0,lv:0,avatar:x.avatar||"",rank:Number(x.rank)||0,src:"bili",me:!!x.me});
+  });}
+  lb.list.filter(function(x){return x.id!==lb.dev&&!(Number(x.v)<=1000.5&&Number(x.lv||1)<=1&&!Number(x.c||0));}).forEach(function(x){
+    rows.push({id:x.id,name:String(x.n||"小蛙").slice(0,16),w:Number(x.v)||0,lv:Number(x.lv)||1,avatar:"",rank:0,src:x.b?"bili":"net",me:false});
+  });
+  var map={},out=[];
   rows.forEach(function(x){
-    const k=String(x.name||'');
-    const c=map[k];
+    var k=String(x.name||"");
+    var c=map[k];
     if(!c){map[k]=x;out.push(x);return;}
     if(x.w>c.w){c.w=x.w;c.lv=x.lv;}
-    if(x.me){c.me=true;c.id=x.id;c.name=meName;}
+    if(x.avatar&&!c.avatar)c.avatar=x.avatar;
+    if(x.rank&&!c.rank)c.rank=x.rank;
+    if(x.src==="bili")c.src="bili";
+    if(x.me)c.me=true;
   });
+  var me=null;out.forEach(function(x){if(x.me)me=x;});
+  if(!me){out.push({id:lb.dev,name:meName,w:nw,lv:S.level,avatar:"",rank:0,src:"me",me:true});}
+  else {me.w=Math.max(me.w,nw);me.lv=S.level||me.lv;}
   out.sort(function(a,b){return b.w-a.w;});
   return out;
 }
 function lbFlush(){if(lb.pending){lb.pending=false;setTimeout(function(){lbPublish(true);},1200);}}
-function lbPublish(force){
+function lbPublishNet(force){
   if(!lb.armed)return;
   if(lb.busy){lb.pending=true;return;}
   const now=Date.now();
@@ -2178,7 +2356,12 @@ function lbPublish(force){
     .then(function(r){lb.busy=false;if(r.ok){lb.ok=true;lb.fail=0;updateLbUI();try{lbPublishCo(false);}catch(e){}}else{lb.fail++;}lbFlush();})
     .catch(function(){lb.busy=false;lb.fail++;lbFlush();});
 }
-function lbPoll(){
+function lbPublish(force){
+  if(!lb.armed)return;
+  if(TOY.rankOk){try{toySubmit(force);}catch(e){}}
+  lbPublishNet(force);
+}
+function lbPollNet(){
   if(lb.pbusy)return;
   lb.pbusy=true;
   fetch(LB_URL+'/json?poll=1&since=12h',{cache:'no-store'})
@@ -2194,52 +2377,143 @@ function lbPoll(){
     })
     .catch(function(){lb.pbusy=false;lb.fail++;if(lb.fail>=2)lb.ok=false;updateLbUI();});
 }
-function lbPlayerRank(){const nw=netWorth();let r=1;lbEntries().forEach(function(x){if(!x.me&&x.w>nw+0.001)r++;});return r;}
-function lbTotal(){return lb.list.length?lbEntries().length:NPC.length+1;}
-function lbRankOf(){
-  const nw=netWorth();
-  if(lb.list.length){let r=1;lbEntries().forEach(function(x){if(!x.me&&x.w>nw+0.001)r++;});return r;}
-  let r=1;npcNet(Date.now()).forEach(function(x){if(x.w>nw)r++;});return r;
+function lbPoll(){
+  if(TOY.rankOk){try{toyLbRefresh();}catch(e){}}
+  lbPollNet();
 }
+function lbPlayerRank(){var nw=netWorth(),r=1;lbEntries().forEach(function(x){if(!x.me&&x.w>nw+0.001)r++;});return r;}
+function lbTotal(){return Math.max(1,lbEntries().length);}
+function lbRankOf(){return lbPlayerRank();}
 function updateLbUI(){
   try{const el=document.getElementById('rank-display');if(el)el.innerText=lbRankOf();}catch(e){}
-  try{const n=document.getElementById('lb-note');if(n)n.innerText=lb.ok?('🌐 联机榜已连接 · 最近 12 小时活跃 '+lbEntries().length+' 位玩家'):'⚠️ 联机榜暂时连不上，会自动重试';}catch(e){}
+  try{const n=document.getElementById('lb-note');if(n){if(TOY.rankOk)n.innerText='🏆 B站榜 + 联机榜已联动 · 收录 '+lbEntries().length+' 位玩家';else n.innerText=lb.ok?('🌐 联机榜已连接 · 最近 12 小时活跃 '+lbEntries().length+' 位玩家'):'⚠️ 联机榜暂时连不上，会自动重试';}}catch(e){}
   try{if(lb.boardOpen)renderBoard();}catch(e){}
   try{if(recordOpen)renderRecord();}catch(e){}
 }
 function lbStart(){
   if(lb.started)return;lb.started=true;lb.armed=true;
-  lbPoll();lbPublish(true);setTimeout(function(){try{lbPublishCo(true);}catch(e){}},3000);
-  setInterval(function(){if(!document.hidden)lbPoll();},25000);
-  setInterval(function(){if(!document.hidden)lbPublish(false);},60000);
-  document.addEventListener('visibilitychange',function(){if(!document.hidden){lbPoll();lbPublish(false);}});
+  function startNtfy(){
+    lbPoll();lbPublish(true);setTimeout(function(){try{lbPublishCo(true);}catch(e){}},3000);
+    setInterval(function(){if(!document.hidden)lbPoll();},25000);
+    setInterval(function(){if(!document.hidden)lbPublish(false);},60000);
+    document.addEventListener('visibilitychange',function(){if(!document.hidden){lbPoll();lbPublish(false);}});
+  }
+  try{toyLoadSdk();toyInit().then(function(){startNtfy();});}catch(e){startNtfy();}
 }
 function renderBoard(){
-  const box=document.getElementById('lb-body');if(!box)return;
-  const players=lbEntries();
-  const npcs=npcNet(Date.now()).slice().sort(function(a,b){return b.w-a.w;});
-  const myR=lbPlayerRank();
-  let h='<div class="lb-hero"><div class="lb-lbl">💎 我的身价净值</div><div class="lb-nw">🪙 '+fmt(netWorth())+'</div>'+
-    '<div class="lb-sub">'+esc(S.name)+' · Lv.'+S.level+' · 榜上第 '+myR+' 名 / 共 '+players.length+' 位玩家</div></div>';
-  h+='<div class="lb-status'+(lb.ok?' on':'')+'">'+(lb.ok?'🌐 已连接联机榜 · 最近 12 小时活跃 '+players.length+' 位':'⚠️ 联机榜暂时连不上（先看下面的本机对手榜，会自动重试）')+'</div>';
-  h+='<div class="lb-sec">🌐 玩家身价榜</div>';
-  if(players.length<=1)h+='<div class="lb-empty">还没有别的玩家上榜 —— 把游戏链接发给朋友，一起冲榜！</div>';
+  var box=document.getElementById("lb-body");if(!box)return;
+  var players=lbEntries();
+  var npcs=npcNet(Date.now()).slice().sort(function(a,b){return b.w-a.w;});
+  var myR=lbPlayerRank();
+  var mine=TOY.rankOk?(TOY.my||{}):null;
+  var rankTxt=(mine&&mine.ranked)?(" · B站第 "+mine.rank+" 名"):"";
+  var h="<div class=\"lb-hero\"><div class=\"lb-lbl\">💎 我的身价净值</div><div class=\"lb-nw\">🪙 "+fmt(netWorth())+"</div>"+
+    "<div class=\"lb-sub\">"+esc(S.name)+" · Lv."+S.level+" · 联动榜第 "+myR+" 名 / 共 "+players.length+" 位玩家"+rankTxt+"</div></div>";
+  var st;
+  if(TOY.rankOk)st="🏆 B站榜 + 联机榜已联动 · 收录 "+players.length+" 位玩家";
+  else if(lb.ok)st="🌐 已连接联机榜 · 最近 12 小时活跃 "+players.length+" 位";
+  else st="⚠️ 联机榜暂时连不上（先看下面的本机对手榜，会自动重试）";
+  h+="<div class=\"lb-status"+(TOY.rankOk||lb.ok?" on":"")+"\">"+st+"</div>";
+  h+="<div class=\"lb-sec\">🌐 玩家身价榜</div>";
+  if(players.length<=1)h+="<div class=\"lb-empty\">还没有别的玩家上榜 —— 分享给朋友一起冲榜！</div>";
   players.slice(0,50).forEach(function(x,i){
-    const medal=i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1);
-    h+='<div class="rank-row'+(x.me?' me':'')+'"><div class="rank-no"><span class="medal">'+medal+'</span></div>'+
-      '<div class="rank-name">'+esc(x.name)+(x.me?'（你）':'')+'<span class="lb-lv">Lv.'+x.lv+'</span></div><div class="rank-w">🪙 '+fmtI(x.w)+'</div></div>';
+    var no=i+1;var medal=no===1?"🥇":no===2?"🥈":no===3?"🥉":no;
+    var tag=(TOY.rankOk||lb.list.length)&&x.src==="bili"?"<span class=\"lb-tag\">B站</span>":"";
+    h+="<div class=\"rank-row"+(x.me?" me":"")+"\"><div class=\"rank-no\"><span class=\"medal\">"+medal+"</span></div>"+
+      "<div class=\"rank-name\">"+(x.avatar?"<i class=\"lb-ava\" style=\"background-image:url("+x.avatar+")\"></i>":"")+esc(x.name)+(x.me?"（你）":"")+tag+(x.lv?"<span class=\"lb-lv\">Lv."+x.lv+"</span>":"")+"</div>"+
+      "<div class=\"rank-w\">🪙 "+fmtI(x.w)+"</div></div>";
   });
-  h+='<div class="lb-sec">🤖 本机对手榜（AI）</div>';
+  h+="<div class=\"lb-sec\">🤖 本机对手榜（AI）</div>";
   npcs.forEach(function(x,i){
-    const medal=i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1);
-    h+='<div class="rank-row"><div class="rank-no"><span class="medal">'+medal+'</span></div><div class="rank-name">'+esc(x.name)+'</div><div class="rank-w">🪙 '+fmtI(x.w)+'</div></div>';
+    var medal=i===0?"🥇":i===1?"🥈":i===2?"🥉":(i+1);
+    h+="<div class=\"rank-row\"><div class=\"rank-no\"><span class=\"medal\">"+medal+"</span></div><div class=\"rank-name\">"+esc(x.name)+"</div><div class=\"rank-w\">🪙 "+fmtI(x.w)+"</div></div>";
   });
-  h+='<div class="lb-tip">身价 = 金币 + 持仓净值 + 公司市值。联机榜通过公共频道同步，收录最近 12 小时内上过线、且 7 天内被见过的玩家。</div>';
+  h+="<div class=\"lb-tip\">身价 = 金币 + 持仓净值 + 公司市值。B站 Toy 与公网版本共用同一份联机榜：两边成绩、公司都会互相出现。</div>";
   box.innerHTML=h;
+}
+/* ===== B站三连解锁（仅 B站 环境生效） ===== */
+const UNLOCK_KEY="froggyUnlockV1";
+const UNLOCK={ok:false,at:0,busy:false,follow:false,liked:false,coin:false,fav:false,video:"",msg:"",pending:""};
+function unlockLoad(){try{var o=JSON.parse(lsGet(UNLOCK_KEY)||"null");if(o&&o.ok&&Date.now()-(o.at||0)<3*86400000){UNLOCK.ok=true;UNLOCK.at=o.at||0;}}catch(e){}}
+function unlockPersist(){try{lsSet(UNLOCK_KEY,JSON.stringify({ok:UNLOCK.ok,at:Date.now()}));}catch(e){}}
+function needUnlock(){return !!(TOY.rankOk && !UNLOCK.ok);}
+function unlockRender(){
+  var b=document.getElementById("unlock-body");if(!b)return;
+  var y="<span class=\"ok\">✓ 已完成</span>",n="<span class=\"no\">✗ 未完成</span>";
+  b.innerHTML="<div class=\"unlock-tip\">在 B站 里，<b>关注作者 + 三连（点赞 / 投币 / 收藏）作者视频</b>后，才能开启「💼 打工挑战」和「📈 蛙股交易所」。</div>"+
+    "<div class=\"unlock-tip\">公网版 / 本地文件没有这个限制。</div>"+
+    "<div class=\"ur\"><span>① 关注作者</span>"+(UNLOCK.follow?y:n)+"</div>"+
+    "<div class=\"ur\"><span>② 点赞视频</span>"+(UNLOCK.liked?y:n)+"</div>"+
+    "<div class=\"ur\"><span>③ 投币视频</span>"+(UNLOCK.coin?y:n)+"</div>"+
+    "<div class=\"ur\"><span>④ 收藏视频</span>"+(UNLOCK.fav?y:n)+"</div>"+
+    (UNLOCK.msg?"<div class=\"unlock-tip\" style=\"margin-top:10px\">"+esc(UNLOCK.msg)+"</div>":"")+
+    "<div class=\"unlock-btns\"><button class=\"set-btn\" onclick=\"unlockGoSupport()\">▶ 去支持一下</button>"+
+    "<button class=\"set-btn primary\" onclick=\"unlockCheck(false)\">🔄 检查解锁状态</button></div>";
+}
+function showUnlock(kind){UNLOCK.pending=kind||"";unlockRender();document.getElementById("unlock").style.display="flex";if(!UNLOCK.busy)try{unlockCheck(true);}catch(e){}}
+function closeUnlock(){document.getElementById("unlock").style.display="none";}
+function unlockGoSupport(){
+  try{
+    var t=window.toy;if(!t)return toast("请在 B站 里打开");
+    if(UNLOCK.video)return t.navigate({type:"video",id:UNLOCK.video}).catch(function(){toast("打开失败，请手动搜索作者视频");});
+    return t.getAuthorVideoRange({}).then(function(r){
+      var it=(r&&r.items)||[];
+      if(it.length){UNLOCK.video=it[it.length-1].bvid;return t.navigate({type:"video",id:it[it.length-1].bvid});}
+      return t.getAuthorProfile().then(function(p){var d=(p&&p.data)||{};if(d.mid)return t.navigate({type:"space",id:String(d.mid)});});
+    }).catch(function(){toast("打开失败，请手动搜索作者视频");});
+  }catch(e){}
+}
+function unlockCheck(silent){
+  if(UNLOCK.busy)return Promise.resolve(UNLOCK.ok);
+  if(!TOY.rankOk||!TOY.sdk){UNLOCK.ok=true;return Promise.resolve(true);}
+  var t=TOY.sdk;UNLOCK.busy=true;
+  return Promise.all([
+    t.isSupport("getAuthorRelation").catch(function(){return false;}),
+    t.isSupport("getVideoUserActions").catch(function(){return false;}),
+    t.isSupport("getAuthorVideoRange").catch(function(){return false;})
+  ]).then(function(sp){
+    if(!sp[0]||!sp[1]||!sp[2]){UNLOCK.msg="当前环境不支持自动检查三连，已先放行。";UNLOCK.ok=true;unlockPersist();return true;}
+    return t.getAuthorRelation().catch(function(){return null;}).then(function(rel){
+      var d=(rel&&rel.data)||rel||{};
+      UNLOCK.follow=!!(d.isFollowing||d.is_following||d.following);
+      return t.getAuthorVideoRange({}).catch(function(){return null;});
+    }).then(function(r){
+      var items=(r&&r.items)||[];
+      if(!items.length)return false;
+      items.sort(function(a,b){return (a.publishTime||0)-(b.publishTime||0);});
+      UNLOCK.video=items[items.length-1].bvid||"";
+      var vids=items.slice(-20).map(function(v){return v.bvid?{bvid:v.bvid}:{aid:v.aid};});
+      return t.getVideoUserActions({videos:vids}).catch(function(){return null;});
+    }).then(function(ua){
+      var its=(ua&&ua.items)||[];var liked=false,coin=false,fav=false,tri=false;
+      its.forEach(function(it){
+        if(!it||it.status!=="ok")return;
+        if(it.liked)liked=true;
+        if(Number(it.coinCount)>0)coin=true;
+        if(it.favorited)fav=true;
+        if(it.liked&&Number(it.coinCount)>0&&it.favorited)tri=true;
+      });
+      UNLOCK.liked=liked;UNLOCK.coin=coin;UNLOCK.fav=fav;
+      UNLOCK.ok=!!(UNLOCK.follow&&tri);
+      if(UNLOCK.ok){UNLOCK.at=Date.now();unlockPersist();}
+      return UNLOCK.ok;
+    });
+  }).catch(function(){return UNLOCK.ok;}).then(function(ok){
+    UNLOCK.busy=false;
+    try{unlockRender();}catch(e){}
+    if(ok){
+      closeUnlock();toast("🎉 三连验证通过，已解锁「打工挑战」和「蛙股交易所」");try{updateLbUI();}catch(e){}
+      var p=UNLOCK.pending;UNLOCK.pending="";
+      if(p==="work")setTimeout(function(){try{goWork();}catch(e){}},350);
+      else if(p==="mkt")setTimeout(function(){try{openMkt("all");}catch(e){}},350);
+    }else if(!silent)toast("还没集齐哦：需要「关注 + 点赞 + 投币 + 收藏」");
+    return ok;
+  });
 }
 function openBoard(){lb.boardOpen=true;renderBoard();Sfx.play('swoosh');document.getElementById('lb').style.display='flex';lbPoll();}
 function closeBoard(){lb.boardOpen=false;Sfx.play('swoosh');document.getElementById('lb').style.display='none';}
 function saveNick(){
+  if(TOY.rankOk)return toast('在 B站里昵称跟随你的账号，不需要单独设置');
   const el=document.getElementById('set-nick');if(!el)return;
   const v=String(el.value||'').replace(/[<>]/g,'').trim().slice(0,10);
   if(!v)return toast('昵称不能为空');
@@ -2247,12 +2521,14 @@ function saveNick(){
 }
 document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;try{const el=document.getElementById('lb');if(el&&el.style.display==='flex')closeBoard();}catch(err){}});
 document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;try{const el=document.getElementById('install');if(el&&el.style.display==='flex')closeInstall();}catch(err){}});
+document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;try{const el=document.getElementById('unlock');if(el&&el.style.display==='flex')closeUnlock();}catch(err){}});
 
 let toastEl,toastT;
 function toast(m){if(!toastEl){toastEl=document.createElement('div');toastEl.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#23272b;color:#fff;padding:12px 20px;border-radius:8px;z-index:99;font-family:Microsoft YaHei;box-shadow:0 6px 20px rgba(0,0,0,.4);font-size:14px;border:2px solid #14181b';document.body.appendChild(toastEl);}
   toastEl.innerText=m;toastEl.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>toastEl.style.display='none',1800);}
 function showMktToast(m){toast(m);}
 
+let mktTicks=0;
 function marketTick(){
   if(recordOpen)return;
   const mk=document.getElementById('mkt');
