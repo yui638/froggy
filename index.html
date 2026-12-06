@@ -937,6 +937,7 @@ function loadGame(){
   try{buildMarket();}catch(e){}
   try{buildNPC();}catch(e){}
   try{S.companies.forEach(c=>{if(!c||!c.ticker)return;TICK[c.ticker]={code:c.ticker,name:c.name,sector:c.sector,risk:c.risk,vol:c.vol,price:c.price||100,prev:c.price||100,base:100,own:true};});}catch(e){}
+  try{lbSyncCo();}catch(e){}
   try{applyOffline();}catch(e){}
   try{document.getElementById('frog-img').src=S.imageSrc||DEFAULT_AVATAR;}catch(e){}
   try{S.loginCount=(S.loginCount||0)+1;}catch(e){}
@@ -950,7 +951,7 @@ function applyOffline(){
   const decay=Math.min(mins,300);
   S.hunger=Math.max(0,S.hunger-decay*0.5);S.clean=Math.max(0,S.clean-decay*0.4);
   if(S.hunger<30||S.clean<30)S.happy=Math.max(0,S.happy-decay*0.5);
-  Object.values(TICK).forEach(t=>{for(let m=0;m<Math.min(mins,200);m++){const r=(Math.random()-0.5)*2*t.vol*3;t.price=Math.max(0.5,t.price*(1+r));}});
+  Object.values(TICK).forEach(t=>{if(t.foreign)return;for(let m=0;m<Math.min(mins,200);m++){const r=(Math.random()-0.5)*2*t.vol*3;t.price=Math.max(0.5,t.price*(1+r));}});
   S.companies.forEach(c=>{const t=TICK[c.ticker];if(t)c.price=t.price;});
   const wage=Math.floor(mins*(S.happy>20?2:0));
   if(wage>0){S.coins+=wage;S.totalEarned+=wage;setTimeout(()=>showBubble('你不在的'+mins+'分钟，我打工赚了'+wage+'金币~'),600);}
@@ -1334,6 +1335,7 @@ function importSave(ev){
       }
       TICK={};buildMarket();buildNPC();
       S.companies.forEach(function(c){TICK[c.ticker]={code:c.ticker,name:c.name,sector:c.sector,risk:c.risk,vol:c.vol,price:c.price||100,prev:c.price||100,base:100,own:true};});
+      try{lbSyncCo();}catch(e){}
       document.getElementById('frog-img').src=S.imageSrc||DEFAULT_AVATAR;
       try{saveImg();saveGame();}catch(e){}
       updateUI();closeSet();Sfx.play('bigwin');
@@ -1454,7 +1456,7 @@ function renderMkt(){
   if(mktView==='watch')rows=S.watch.map(c=>TICK[c]).filter(Boolean);
   else if(mktView==='hold'){const set=new Set(S.positions.map(p=>p.ticker));rows=allTickers().filter(t=>set.has(t.code));}
   else if(mktView==='mine'){S.companies.forEach(c=>{if(c&&c.ticker&&!TICK[c.ticker])TICK[c.ticker]={code:c.ticker,name:c.name,sector:c.sector,risk:c.risk,vol:c.vol,price:c.price||100,prev:c.price||100,base:100,own:true};});rows=S.companies.map(c=>TICK[c.ticker]).filter(Boolean);}
-  else rows=allTickers();
+  else rows=allTickers().slice().sort(function(a,b){return ((b.foreign||b.own)?1:0)-((a.foreign||a.own)?1:0);});
   if(mktView==='hold'&&!rows.length){body.innerHTML=tabs+'<div class="empty">还没有持仓<div><button class="empty-btn" onclick="mktGo(\'all\')">查看行情</button></div></div>';return;}
   if(mktView==='watch'&&!rows.length){body.innerHTML=tabs+'<div class="empty">还没有自选标的<div><button class="empty-btn" onclick="mktGo(\'all\')">查看全部</button></div></div>';return;}
   if(mktView==='mine'&&!rows.length){body.innerHTML=tabs+'<div class="empty">还没有公司，去创建一家吧<div><button class="empty-btn" onclick="mktGo(\'mine-create\')">＋ 创建公司</button></div></div>';return;}
@@ -1462,7 +1464,8 @@ function renderMkt(){
   let tb='';
   rows.forEach(t=>{const rc=(t.price/t.prev-1)*100;const p1=pctFrom(t.code,'1h',t.price,t.vol);const pd=pctFrom(t.code,'1d',t.price,t.vol);const pw=pctFrom(t.code,'7d',t.price,t.vol);
     const star=S.watch.indexOf(t.code)>=0;
-    tb+='<tr class="row" onclick="openDetail(\''+t.code+'\')"><td><div class="tk-name">'+t.name+(t.own?' 🏢':'')+'</div><div class="tk-code">'+t.code+'</div></td>'+
+    const tag=t.own?' 🏢':(t.foreign?' 🌐':'');
+    tb+='<tr class="row" onclick="openDetail(\''+t.code+'\')"><td><div class="tk-name">'+esc(t.name)+tag+'</div><div class="tk-code">'+t.code+(t.foreign?' · '+esc(t.owner):'')+'</div></td>'+
       '<td>'+t.price.toFixed(2)+'</td><td>'+chg(rc)+'</td><td>'+chg(p1)+'</td><td>'+chg(pd)+'</td><td>'+chg(pw)+'</td>'+
       '<td><span class="star '+(star?'on':'')+'" onclick="event.stopPropagation();toggleWatch(\''+t.code+'\')">★</span></td></tr>';});
   let foot;
@@ -1474,7 +1477,8 @@ function renderMkt(){
     foot='<div class="mkt-foot"><div><div class="lbl">我的公司</div><b>'+sh+' 家</b></div><div><div class="lbl">公司总市值</div><b>🪙 '+fmt(tot)+'</b></div>'+
       '<div><div><button class="empty-btn" onclick="mktGo(\'mine-create\')">＋ 创建公司</button></div></div></div>';
   }else foot='<div class="mkt-foot"><div><div class="lbl">可用金币</div><b>🪙 '+fmt(S.coins)+'</b></div><div><div class="lbl">共 '+rows.length+' 个标的</div></div></div>';
-  body.innerHTML=tabs+head+tb+'</table>'+foot;
+  const cTip=mktView==='mine'?'<div class="lb-tip" style="margin:10px 0 0">🌐 上市后其他玩家也能在「全部」里看到你的公司，并买入它的股票</div>':'';
+  body.innerHTML=tabs+head+tb+'</table>'+foot+cTip;
 }
 function tabBtn(v,lab){const on=mktView===v?'on':'';return '<div class="tab '+on+'" onclick="mktGo(\''+v+'\')">'+lab+'</div>';}
 function mktGo(v){if(v==='mine-create'){renderCreate();return;}mktCurCode=null;mktView=v;renderMkt();}
@@ -1496,7 +1500,7 @@ function detailHTML(){
       '<button class="sell-btn" style="margin-top:8px" onclick="sellPosition(\''+p.id+'\')">平仓该仓</button></div>';});}
   const pctv=pctFrom(t.code,mktPeriod,t.price,t.vol);
   return '<div class="detail-head"><span class="back" onclick="mktBack()">‹</span>'+
-    '<div><div class="d-name">'+t.name+(t.own?' 🏢':'')+'</div><div class="d-sub">'+t.code+' · '+t.sector+' · '+RISK[t.risk].lab+'</div></div>'+
+    '<div><div class="d-name">'+esc(t.name)+(t.own?' 🏢':(t.foreign?' 🌐':''))+'</div><div class="d-sub">'+t.code+' · '+t.sector+' · '+RISK[t.risk].lab+'</div>'+(t.foreign?'<div class="d-sub" style="color:#2e9e57">🌐 创始人 '+esc(t.owner)+'</div>':'')+'</div>'+
     '<div class="d-price-wrap"><div style="font-size:12px;color:#8b959c">现价</div><div class="d-price">'+t.price.toFixed(2)+' 🪙</div>'+
     '<div class="d-chg '+(rc<0?'dn':'')+'">'+(rc>=0?'+':'')+rc.toFixed(2)+'%</div></div></div>'+
     '<div class="detail-grid"><div class="chart-col">'+
@@ -1504,7 +1508,7 @@ function detailHTML(){
       '<div class="chart-meta">'+PERIOD[mktPeriod].lab+'涨跌幅 <b class="'+(pctv>=0?'up':'down')+'">'+(pctv>=0?'+':'')+pctv.toFixed(2)+'%</b> · 现价</div>'+
       '<canvas id="kline" width="440" height="210"></canvas>'+
       '<div class="chart-foot"><span>'+PERIOD[mktPeriod].lab+' · 每根 '+PERIOD[mktPeriod].step+'</span></div></div>'+
-      '<div class="pos-col"><h4>我的持仓</h4>'+posHtml+tradeBox(t)+'</div></div>'+
+      '<div class="pos-col"><h4>我的持仓</h4>'+posHtml+(t.foreign?'<div class="lb-status on" style="margin:6px 0">🌐 玩家「'+esc(t.owner)+'」创办的公司，可直接买入它的股票</div>':'')+tradeBox(t)+'</div></div>'+
     '<div class="mkt-foot"><div><div class="lbl">可用金币</div><b>🪙 '+fmt(S.coins)+'</b></div><div><div class="lbl">身价</div><b>🪙 '+fmt(netWorth())+'</b></div></div>';
 }
 function perBtn(k){return '<div class="period '+(mktPeriod===k?'on':'')+'" onclick="setPeriod(\''+k+'\')">'+PERIOD[k].lab+'</div>';}
@@ -1562,18 +1566,19 @@ function pickSec(s){Sfx.play('tap');cForm.sector=s;renderCreate();}
 function pickRisk(r){Sfx.play('tap');cForm.risk=r;renderCreate();}
 function createCompany(){const name=(document.getElementById('c-name').value||'').trim();
   if(!name){Sfx.play('error');return toast('给公司起个名字吧');}if(S.coins<5000){Sfx.play('error');return toast('IPO 需要 5,000 金币！');}
-  const code='8000'+(S.companies.length+1<10?'0':'')+(S.companies.length+1);
+  let code='8'+String(1000+coHash(lb.dev||'x')%9000)+String(S.companies.length+1).padStart(2,'0');
+  let cguard=0;while(TICK[code]&&cguard++<50){code='8'+String(1000+Math.floor(Math.random()*9000))+String(S.companies.length+1).padStart(2,'0');}
   S.coins-=5000;S.totalSpent+=5000;const shares=10000;const price=100;const vol=RISK[cForm.risk].vol;
   S.companies.push({ticker:code,name,sector:cForm.sector,risk:cForm.risk,vol,shares,total:shares,price});
   TICK[code]={code,name,sector:cForm.sector,risk:cForm.risk,vol,price,prev:price,base:100,own:true};
-  saveGame();updateUI();Sfx.play('ipo');toast('🎉 '+name+' 上市成功！');mktView='mine';mktCurCode=null;renderMkt();}
+  saveGame();updateUI();Sfx.play('ipo');toast('🎉 '+name+' 上市成功！');mktView='mine';mktCurCode=null;renderMkt();try{lbPublishCo(true);}catch(e){}}
 function advertise(code){const c=S.companies.find(x=>x.ticker===code);if(!c)return;if(S.coins<500){Sfx.play('error');return toast('打广告需 500 金币');}
   S.coins-=500;S.totalSpent+=500;S.adCount=(S.adCount||0)+1;Sfx.play('ad');const t=TICK[code];const boost=Math.random()<0.7?1.03+Math.random()*0.09:0.97;
   t.prev=t.price;t.price=Math.max(1,t.price*boost);c.price=t.price;
-  S.happy=Math.min(100,S.happy+3);addExp(6);saveGame();updateUI();mktView='mine';mktCurCode=null;renderMkt();toast('📢 广告效果：'+(boost>=1?'股价拉升！':'市场遇冷…'));}
+  S.happy=Math.min(100,S.happy+3);addExp(6);saveGame();updateUI();mktView='mine';mktCurCode=null;renderMkt();toast('📢 广告效果：'+(boost>=1?'股价拉升！':'市场遇冷…'));try{lbPublishCo(true);}catch(e){}}
 function reduceShares(code){const c=S.companies.find(x=>x.ticker===code);if(!c||!c.shares)return toast('没有可减持的股份');
   const t=TICK[code];const n=Math.min(1000,c.shares);const cash=n*t.price;c.shares-=n;t.price=Math.max(1,t.price*0.99);
-  S.coins+=cash;S.totalEarned+=cash;saveGame();updateUI();Sfx.play('coin');mktView='mine';mktCurCode=null;renderMkt();toast('减持 '+n+' 股，套现 '+fmt(cash));}
+  S.coins+=cash;S.totalEarned+=cash;saveGame();updateUI();Sfx.play('coin');mktView='mine';mktCurCode=null;renderMkt();toast('减持 '+n+' 股，套现 '+fmt(cash));try{lbPublishCo(true);}catch(e){}}
 
 function boardHTML(){const nw=netWorth();const list=npcNet(Date.now());list.push({name:'🐸 你（'+S.name+'）',w:nw,me:true});
   list.sort((a,b)=>b.w-a.w);
@@ -1591,7 +1596,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 const LB_TOPIC='froggy_lb_yui638_v3';
 const LB_URL='https://ntfy.sh/'+LB_TOPIC;
 const LB_MIN_T=0;/* 0 = 全部收录（已换成全新频道 topic，并做了同名合并） */
-let lb={list:[],ok:false,at:0,fail:0,ppush:0,busy:false,pbusy:false,armed:false,started:false,boardOpen:false,dev:''};
+let lb={list:[],ok:false,at:0,fail:0,ppush:0,busy:false,pbusy:false,armed:false,started:false,boardOpen:false,dev:'',cbusy:false,cpush:0,co:{}};
 try{lb.dev=lsGet('froggyDev')||'';}catch(e){lb.dev='';}
 if(!lb.dev){lb.dev='u'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);try{lsSet('froggyDev',lb.dev);}catch(e){}}
 try{const arr=JSON.parse(lsGet('froggyLB3')||'[]');if(Array.isArray(arr))lb.list=arr.filter(function(x){return x&&typeof x.id==='string'&&isFinite(Number(x.v))&&Number(x.t||0)>=LB_MIN_T;}).slice(0,200);}catch(e){}
@@ -1610,6 +1615,60 @@ function lbMerge(items){
   });
   if(changed){const cut=Date.now()-7*86400000;lb.list=lb.list.filter(function(x){return !x.t||x.t>cut;});lb.list.sort(function(a,b){return b.v-a.v;});lb.list=lb.list.slice(0,200);lbCacheSave();}
   return changed;
+}
+
+/* ===== 玩家公司共享：把自己创办的公司广播出去，别人也能看到并投资 ===== */
+let lbCo={};
+try{const saved=JSON.parse(lsGet('froggyCO')||'{}');if(saved&&typeof saved==='object')lbCo=saved;}catch(e){lbCo={};}
+function lbCoSave(){try{lsSet('froggyCO',JSON.stringify(lbCo));}catch(e){}}
+function coHash(s){let h=0;s=String(s||'');for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return h;}
+function lbMergeCo(items){
+  let changed=false;const now=Date.now();
+  (items||[]).forEach(function(o){
+    if(!o||o.k!=='co')return;
+    const code=String(o.code||'').trim();if(!/^[0-9]{6,9}$/.test(code))return;
+    const oid=String(o.id||'').slice(0,32);if(!oid||oid===lb.dev)return;
+    const price=Number(o.p);if(!isFinite(price)||price<=0||price>1e8)return;
+    const ts=Number(o.t)||now;if(now-ts>7*86400000)return;
+    const cur=lbCo[code];
+    if(cur&&cur.ts&&ts<cur.ts)return;
+    lbCo[code]={code:code,name:String(o.n||'无名公司').replace(/[<>]/g,'').slice(0,12),sector:String(o.s||'科技').slice(0,4),
+      risk:(o.r==='low'||o.r==='high')?o.r:'mid',vol:Math.max(0.004,Math.min(0.09,Number(o.v)||0.02)),
+      price:price,shares:Math.max(1,Math.min(1e9,Math.floor(Number(o.sh)||10000))),
+      owner:String(o.o||'玩家').replace(/[<>]/g,'').slice(0,10),oid:oid,ts:ts};
+    changed=true;
+  });
+  if(changed){const cut=now-7*86400000;Object.keys(lbCo).forEach(function(k){const c=lbCo[k];if(!c||(c.ts||0)<cut)delete lbCo[k];});lbCoSave();}
+  return changed;
+}
+function lbSyncCo(){
+  let n=0;
+  Object.keys(lbCo).forEach(function(code){
+    const c=lbCo[code];if(!c)return;
+    if((S.companies||[]).some(function(x){return x&&x.ticker===code;}))return;
+    const t=TICK[code];
+    if(!t){TICK[code]={code:code,name:c.name,sector:c.sector,risk:c.risk,vol:c.vol,price:c.price,prev:c.price,base:c.price,foreign:true,owner:c.owner,oid:c.oid};n++;}
+    else if(t.foreign){if(Math.abs(t.price-c.price)>0.0001){t.prev=t.price;t.price=c.price;}t.vol=c.vol;t.owner=c.owner;}
+  });
+  return n;
+}
+function lbCoMine(){
+  return (S.companies||[]).filter(function(c){return c&&c.ticker;}).map(function(c){
+    const t=TICK[c.ticker];
+    return {k:'co',id:lb.dev,o:String(S.name||'小蛙').slice(0,10),code:c.ticker,n:c.name,s:c.sector,r:c.risk,
+      v:c.vol||0.02,p:t?t.price:(c.price||100),sh:c.shares||10000,t:Date.now()};
+  });
+}
+function lbPublishCo(force){
+  if(!lb.armed||lb.cbusy)return;
+  const now=Date.now();
+  if(!force&&now-(lb.cpush||0)<60000)return;
+  const list=lbCoMine();if(!list.length)return;
+  lb.cbusy=true;lb.cpush=now;
+  Promise.all(list.map(function(o){
+    const body=JSON.stringify(o);
+    return fetch(LB_URL,{method:'POST',body:body,cache:'no-store'}).then(function(r){return r.ok;}).catch(function(){return false;});
+  })).then(function(){lb.cbusy=false;}).catch(function(){lb.cbusy=false;});
 }
 function lbMine(){return {id:lb.dev,n:String(S.name||'小蛙').slice(0,10),v:Math.round(netWorth()*100)/100,lv:S.level,c:(S.companies||[]).length,t:Date.now()};}
 function lbEntries(){
@@ -1638,7 +1697,7 @@ function lbPublish(force){
   lb.busy=true;lb.ppush=now;
   let body='';try{body=JSON.stringify(lbMine());}catch(e){lb.busy=false;return;}
   fetch(LB_URL,{method:'POST',body:body,cache:'no-store'})
-    .then(function(r){lb.busy=false;if(r.ok){lb.ok=true;lb.fail=0;updateLbUI();}else{lb.fail++;}lbFlush();})
+    .then(function(r){lb.busy=false;if(r.ok){lb.ok=true;lb.fail=0;updateLbUI();try{lbPublishCo(false);}catch(e){}}else{lb.fail++;}lbFlush();})
     .catch(function(){lb.busy=false;lb.fail++;lbFlush();});
 }
 function lbPoll(){
@@ -1648,12 +1707,12 @@ function lbPoll(){
     .then(function(r){return r.ok?r.text():'';})
     .then(function(txt){
       lb.pbusy=false;lb.ok=true;lb.at=Date.now();lb.fail=0;
-      const items=[];
+      const items=[],cos=[];
       String(txt||'').split('\n').forEach(function(line){
         if(!line.trim())return;
-        try{const o=JSON.parse(line);if(o&&o.event==='message'&&o.message){try{items.push(JSON.parse(o.message));}catch(e){}}}catch(e){}
+        try{const o=JSON.parse(line);if(o&&o.event==='message'&&o.message){try{const p=JSON.parse(o.message);if(p&&p.k==='co')cos.push(p);else items.push(p);}catch(e){}}}catch(e){}
       });
-      lbMerge(items);updateLbUI();
+      lbMerge(items);lbMergeCo(cos);try{lbSyncCo();}catch(e){}updateLbUI();
     })
     .catch(function(){lb.pbusy=false;lb.fail++;if(lb.fail>=2)lb.ok=false;updateLbUI();});
 }
@@ -1672,7 +1731,7 @@ function updateLbUI(){
 }
 function lbStart(){
   if(lb.started)return;lb.started=true;lb.armed=true;
-  lbPoll();lbPublish(true);
+  lbPoll();lbPublish(true);setTimeout(function(){try{lbPublishCo(true);}catch(e){}},3000);
   setInterval(function(){if(!document.hidden)lbPoll();},25000);
   setInterval(function(){if(!document.hidden)lbPublish(false);},60000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden){lbPoll();lbPublish(false);}});
@@ -1720,7 +1779,7 @@ function marketTick(){
   if(recordOpen)return;
   const mk=document.getElementById('mkt');
   if(mk&&mk.style.display==='flex')Sfx.play('tick');
-  Object.values(TICK).forEach(t=>{t.prev=t.price;const r=(Math.random()-0.5)*2*t.vol+(t.own?0.0004:0.00005);t.price=Math.max(0.5,t.price*(1+r));});
+  Object.values(TICK).forEach(t=>{if(t.foreign)return;t.prev=t.price;const r=(Math.random()-0.5)*2*t.vol+(t.own?0.0004:0.00005);t.price=Math.max(0.5,t.price*(1+r));});
   S.companies.forEach(c=>{const t=TICK[c.ticker];if(t){c.price=t.price;c.vol=t.vol;}});
   checkLiquidation();
   updateUI();
