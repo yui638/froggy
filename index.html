@@ -1540,6 +1540,7 @@ function lbPoll(){
     })
     .catch(function(){lb.pbusy=false;lb.fail++;if(lb.fail>=2)lb.ok=false;updateLbUI();});
 }
+function lbPlayerRank(){const nw=netWorth();let r=1;lbEntries().forEach(function(x){if(!x.me&&x.w>nw+0.001)r++;});return r;}
 function lbTotal(){return lb.list.length?lbEntries().length:NPC.length+1;}
 function lbRankOf(){
   const nw=netWorth();
@@ -1563,7 +1564,7 @@ function renderBoard(){
   const box=document.getElementById('lb-body');if(!box)return;
   const players=lbEntries();
   const npcs=npcNet(Date.now()).slice().sort(function(a,b){return b.w-a.w;});
-  const myR=lbRankOf();
+  const myR=lbPlayerRank();
   let h='<div class="lb-hero"><div class="lb-lbl">💎 我的身价净值</div><div class="lb-nw">🪙 '+fmt(netWorth())+'</div>'+
     '<div class="lb-sub">'+esc(S.name)+' · Lv.'+S.level+' · 榜上第 '+myR+' 名 / 共 '+players.length+' 位玩家</div></div>';
   h+='<div class="lb-status'+(lb.ok?' on':'')+'">'+(lb.ok?'🌐 已连接联机榜 · 最近 12 小时活跃 '+players.length+' 位':'⚠️ 联机榜暂时连不上（先看下面的本机对手榜，会自动重试）')+'</div>';
