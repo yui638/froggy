@@ -79,6 +79,12 @@ button:active{transform:scale(.95)}
 .set-input{width:100%;box-sizing:border-box;padding:9px 10px;border-radius:8px;border:1px solid #cfd8e0;background:#fff;color:#1f2a33;font-size:14px;font-family:inherit}
 :root[data-theme="dark"] .set-input{background:#1c2330;border-color:#38414d;color:#e6ebef}
 .btn-rank{grid-column:span 2;background:linear-gradient(135deg,#ffb74d,#f57c00)}
+.set-btn.primary{background:linear-gradient(135deg,#4bd6a0,#2f8f5b);color:#fff;border-color:transparent}
+.set-btn.primary:active{transform:scale(.98)}
+.ins-url{word-break:break-all;font-size:12px;line-height:1.6;background:var(--seg-bg);border:1px dashed rgba(128,150,170,.5);border-radius:8px;padding:9px 11px;margin:8px 0;color:var(--text)}
+.ins-steps{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.9;color:var(--panel-dim)}
+.ins-steps li{margin:2px 0}
+.ins-steps b{color:var(--text)}
 :root:not([data-theme="dark"]) #lb{background:rgba(232,240,246,.72)}
 :root:not([data-theme="dark"]) .lb-sec{color:#1b6fa8;border-bottom-color:#e3e9ef}
 :root:not([data-theme="dark"]) .lb-status{color:#8a6d1b;background:#fdf3cf}
@@ -455,6 +461,14 @@ h1{color:var(--title);letter-spacing:1px}
 :root:not([data-theme="dark"]) .rec-hero .sub{color:#7b8794}
 </style>
 
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="暴富跳蛙">
+<script>if("serviceWorker" in navigator && location.protocol.indexOf("http")===0){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});}</script>
 </head>
 <body>
 <div class="game-container">
@@ -563,6 +577,10 @@ h1{color:var(--title);letter-spacing:1px}
       <button class="set-btn" onclick="saveNick()">✅ 保存昵称</button>
       <div class="set-note" id="lb-note">🌐 联机榜单检查中…</div>
     </div>
+    <div class="set-sec"><h4>桌面快捷方式</h4>
+      <button class="set-btn primary" onclick="installApp()">📲 创建桌面快捷方式</button>
+      <div class="set-note" id="install-note">像 App 一样装到桌面，点一下就能玩</div>
+    </div>
     <div class="set-sec"><h4>存档</h4>
       <button class="set-btn" onclick="exportSave()">⬇️ 导出存档文件</button>
       <button class="set-btn" onclick="pickSaveFile()">⬆️ 导入存档文件</button>
@@ -571,6 +589,12 @@ h1{color:var(--title);letter-spacing:1px}
 <div class="set-note" id="cloud-note">☁️ 自动存盘检查中…</div>
     </div>
   </div>
+</div></div>
+
+<!-- 创建桌面快捷方式 -->
+<div id="install"><div class="panel">
+  <div class="panel-head"><span>📲 创建桌面快捷方式</span><button class="panel-x" onclick="closeInstall()">✕</button></div>
+  <div class="panel-body" id="install-body"></div>
 </div></div>
 
 <!-- 抠图 / 调整 -->
@@ -1173,8 +1197,59 @@ function edSave(){
   cv.addEventListener('pointerleave',function(){if(ED)ED.last=null;});
 })();
 
+/* ===== 创建桌面快捷方式 / PWA 安装 ===== */
+const APP_URL='https://yui638.github.io/froggy/';
+let installEvt=null;
+function isStandalone(){try{return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;}catch(e){return false;}}
+function isHttpPage(){return location.protocol==='http:'||location.protocol==='https:';}
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();installEvt=e;updateInstallNote();});
+window.addEventListener('appinstalled',function(){installEvt=null;updateInstallNote();toast('🎉 已添加到桌面，去桌面点开吧');});
+function updateInstallNote(){
+  const el=document.getElementById('install-note');if(!el)return;
+  if(isStandalone())el.innerHTML='✅ 已作为 App 运行（桌面快捷方式已创建）';
+  else if(installEvt)el.innerHTML='📲 浏览器已就绪，点上面的按钮可一键安装';
+  else el.innerHTML='像 App 一样装到桌面，点一下就能玩';
+}
+function installApp(){
+  Sfx.play('tap');
+  if(isStandalone()){toast('已经在桌面模式下运行啦 🎉');return;}
+  if(installEvt){try{const p=installEvt.prompt();if(p&&p.catch)p.catch(function(){});}catch(e){}return;}
+  renderInstallGuide();document.getElementById('install').style.display='flex';
+}
+function closeInstall(){Sfx.play('swoosh');document.getElementById('install').style.display='none';}
+function appLink(){return isHttpPage()?location.href.split('#')[0]:APP_URL;}
+function copyAppLink(){
+  const t=appLink();
+  const ok=function(){toast('📋 链接已复制');Sfx.play('pop');};
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok).catch(function(){fallbackCopy(t,ok);});}
+  else fallbackCopy(t,ok);
+}
+function fallbackCopy(t,ok){try{const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;left:-9999px;top:0';document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);ok();}catch(e){toast('复制失败，请长按链接手动复制');}}
+function renderInstallGuide(){
+  const b=document.getElementById('install-body');if(!b)return;
+  const link=appLink();
+  let head,steps;
+  if(!isHttpPage()){
+    head='你现在是用<b>本地文件</b>（'+location.protocol+'）打开的，浏览器不允许把本地网页装成桌面应用。用下面的公网地址打开后，再点一次「创建桌面快捷方式」就行。';
+    steps=['点下面的按钮复制游戏地址','在手机浏览器里粘贴打开（Chrome / Edge / 夸克 / 系统浏览器都行）','再点右上角菜单 →「添加到主屏幕」或「安装应用」'];
+  }else if(isStandalone()){
+    head='你现在已经在桌面 App 模式里了 🎉';steps=['不用再装一次，直接玩就行'];
+  }else{
+    head='按你手机上的浏览器，任选一种方式：';
+    steps=['<b>安卓 Chrome / Edge</b>：点右上角 <b>⋮</b> 菜单 →「添加到主屏幕」或「安装应用」',
+           '<b>iPhone Safari</b>：点底部分享 <b>⬆️</b> →「添加到主屏幕」',
+           '<b>微信 / QQ</b> 里打开的：先点右上角 <b>…</b> →「在浏览器打开」，再按上面操作',
+           '<b>电脑 Chrome / Edge</b>：点地址栏右侧的「安装」图标'];
+  }
+  b.innerHTML='<div class="set-note" style="line-height:1.8;font-size:13px">'+head+'</div>'+
+    '<div class="ins-url" id="ins-url">'+link.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</div>'+
+    '<button class="set-btn" onclick="copyAppLink()">📋 复制游戏链接</button>'+
+    '<div class="set-sec"><h4>操作步骤</h4><ol class="ins-steps">'+steps.map(function(s){return '<li>'+s+'</li>';}).join('')+'</ol></div>'+
+    '<div class="set-note">装好后桌面会出现「暴富跳蛙」图标，点开就是全屏游戏（没有地址栏）</div>';
+}
+
 /* ===== 设置中心 ===== */
-function openSet(){try{document.getElementById('set-nick').value=S.name;updateLbUI();}catch(e){}syncSetUI();updateSetNote();updateCloudUI();Sfx.play('swoosh');document.getElementById('set').style.display='flex';}
+function openSet(){try{document.getElementById('set-nick').value=S.name;updateLbUI();}catch(e){}syncSetUI();updateSetNote();updateCloudUI();updateInstallNote();Sfx.play('swoosh');document.getElementById('set').style.display='flex';}
 function closeSet(){Sfx.play('swoosh');document.getElementById('set').style.display='none';}
 function updateSetNote(){
   const el=document.getElementById('set-note');if(!el)return;
@@ -1594,6 +1669,7 @@ function saveNick(){
   S.name=v;try{saveGame();}catch(e){}try{lbPublish(true);}catch(e){}toast('✅ 昵称已保存：'+v);
 }
 document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;try{const el=document.getElementById('lb');if(el&&el.style.display==='flex')closeBoard();}catch(err){}});
+document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;try{const el=document.getElementById('install');if(el&&el.style.display==='flex')closeInstall();}catch(err){}});
 
 let toastEl,toastT;
 function toast(m){if(!toastEl){toastEl=document.createElement('div');toastEl.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#23272b;color:#fff;padding:12px 20px;border-radius:8px;z-index:99;font-family:Microsoft YaHei;box-shadow:0 6px 20px rgba(0,0,0,.4);font-size:14px;border:2px solid #14181b';document.body.appendChild(toastEl);}
