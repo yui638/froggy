@@ -1019,7 +1019,7 @@ function marketValue(){return S.positions.reduce((a,p)=>a+posMarket(p),0);}
 function netWorth(){return S.coins+S.positions.reduce((a,p)=>a+posProceeds(p),0)+companyValue();}
 function myRank(){return lbRankOf();}
 
-const PERIOD={'1h':{n:12,step:'5 分钟',lab:'近1小时',ms:3600e3},'6h':{n:36,step:'10 分钟',lab:'近6小时',ms:6*3600e3},'1d':{n:48,step:'30 分钟',lab:'近1天',ms:86400e3},'7d':{n:42,step:'4 小时',lab:'近7天',ms:7*86400e3}};
+const PERIOD={'1h':{n:60,step:'1 分钟',lab:'近1小时',ms:3600e3},'6h':{n:72,step:'5 分钟',lab:'近6小时',ms:6*3600e3},'1d':{n:72,step:'20 分钟',lab:'近1天',ms:86400e3},'7d':{n:84,step:'2 小时',lab:'近7天',ms:7*86400e3}};
 /* ===== 行情引擎：所有周期共用同一条连续价格曲线，保证 1小时/1天/7天互相一致 ===== */
 const HIST_T0=Date.UTC(2024,0,1),HIST_STEP=300000,TAU=Math.PI*2;
 const HIST_AMP={low:0.055,mid:0.10,high:0.18};
@@ -1035,6 +1035,7 @@ function histF(t,i){
   const A=HIST_AMP[t.risk]||0.09;
   let f=A*(1.00*Math.sin(TAU*i/2016+p1)+0.55*Math.sin(TAU*i/576+p2)+0.22*Math.sin(TAU*i/96+p3));
   f+=A*(1.10*(hnoise(sd+7,i/24)-0.5)+0.60*(hnoise(sd+13,i/96)-0.5));
+  f+=A*(0.05*(hnoise(sd+31,i*5)-0.5));
   return f;
 }
 function pxAt(t,ts){
@@ -1089,7 +1090,7 @@ function drawKline(cv,candles,cur,pk){
     const y=Math.round(padT+plotH*i/4)+0.5;
     ctx.strokeStyle=PC.grid;ctx.beginPath();ctx.moveTo(padL,y);ctx.lineTo(padL+plotW,y);ctx.stroke();
     const val=hi-(hi-lo)*i/4;
-    if(Math.abs(y-yCur)>9){ctx.fillStyle=PC.lab;ctx.fillText(val>=1000?val.toFixed(0):val.toFixed(2),padL+plotW+6,y);}
+    if(Math.abs(y-yCur)>12){ctx.fillStyle=PC.lab;ctx.fillText(val>=1000?val.toFixed(0):val.toFixed(2),padL+plotW+6,y);}
   }
   ctx.textBaseline='alphabetic';
   const ticks=4;
@@ -1107,7 +1108,8 @@ function drawKline(cv,candles,cur,pk){
   }
   ctx.textAlign='left';
   if(pk==='7d'&&candles.length>6){
-    const k=candles.length-6,xa=padL+slot*k,xb=padL+plotW;
+    const slotMs=PERIOD['7d'].ms/PERIOD['7d'].n;
+    const k=Math.max(1,candles.length-Math.round(86400000/slotMs)),xa=padL+slot*k,xb=padL+plotW;
     ctx.fillStyle=dk?'rgba(120,180,255,0.07)':'rgba(74,144,217,0.06)';
     ctx.fillRect(xa,padT,xb-xa,plotH);
     ctx.strokeStyle=dk?'rgba(120,180,255,0.28)':'rgba(74,144,217,0.30)';
