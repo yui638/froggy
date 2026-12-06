@@ -329,7 +329,7 @@ h1{color:var(--title);letter-spacing:1px}
 /* ===== 横屏布局（手机横屏 / 宽屏） ===== */
 @media (orientation:landscape){
   body{align-items:center;padding:10px 0}
-  .game-container{width:min(980px,97vw);max-width:980px;max-height:96vh;overflow:auto;
+  .game-container{width:min(880px,92vw);max-width:880px;max-height:96vh;overflow-y:auto;overflow-x:hidden;
     display:grid;grid-template-columns:1.06fr .94fr;grid-template-rows:auto auto 1fr auto;
     grid-template-areas:"head head" "sub sub" "stage side" "stats side";
     gap:8px 16px;padding:14px 18px;border-radius:22px;text-align:left}
@@ -349,10 +349,12 @@ h1{color:var(--title);letter-spacing:1px}
   .upload-label{display:none}
 
   #mkt{padding:6px}
-  .mkt-win{width:min(1000px,98vw);max-width:98vw;height:96vh;max-height:none;border-radius:6px}
+  .mkt-win{width:min(920px,92vw);max-width:92vw;height:96vh;max-height:none;border-radius:6px}
   .mkt-title{padding:7px;font-size:15px;letter-spacing:1px}
   .mkt-x{top:2px}
   .mkt-body{padding:10px 14px}
+  .mkt-body table{font-size:12px}
+  .mkt-body th,.mkt-body td{padding:7px 4px}
   .tabs{margin-bottom:10px}
   .tab{padding:7px 4px;font-size:13px}
   .mkt-foot{padding:8px 14px}
@@ -372,6 +374,36 @@ h1{color:var(--title);letter-spacing:1px}
   .controls{gap:6px}
   .stat-row{margin-bottom:4px}
   .mkt-body{padding:8px 10px}
+}
+/* ===== 窄屏竖屏：市场表格自适应，整页不再左右滑动 ===== */
+@media (max-width:600px) and (orientation:portrait){
+  .game-container{width:calc(100vw - 16px);max-width:392px;padding:18px;border-radius:22px}
+  html,body{overflow-x:hidden}
+  .mkt-win{width:calc(100vw - 14px);max-width:calc(100vw - 14px)}
+  .mkt-body{padding:10px 8px;overflow-x:hidden}
+  .mkt-body table{table-layout:fixed;width:100%;font-size:12.5px}
+  .mkt-body th{padding:6px 3px;font-size:11px;line-height:1.25;word-break:keep-all;white-space:nowrap}
+  .mkt-body td{padding:8px 3px;font-size:12px;white-space:nowrap;letter-spacing:-0.4px}
+  /* 手机上只显示 标的 / 现价 / 本轮涨跌 / 近1天 / 自选，避免挤成一片（其余周期在个股详情里看） */
+  .mkt-body th:nth-child(4),.mkt-body td:nth-child(4),
+  .mkt-body th:nth-child(6),.mkt-body td:nth-child(6){display:none}
+  .mkt-body th:nth-child(1),.mkt-body td:nth-child(1){width:24%}
+  .mkt-body th:nth-child(2),.mkt-body td:nth-child(2){width:16%}
+  .mkt-body th:nth-child(3),.mkt-body td:nth-child(3){width:24%}
+  .mkt-body th:nth-child(5),.mkt-body td:nth-child(5){width:17%}
+  .mkt-body th:nth-child(7),.mkt-body td:nth-child(7){width:9%}
+  .tk-name{font-size:13px}
+  .tk-code{font-size:9.5px}
+  .star{font-size:13px}
+}
+/* 极窄屏（老机型 360px 及以下）：再让出自选列，保证数字不挤 */
+@media (max-width:380px) and (orientation:portrait){
+  .mkt-body th:nth-child(7),.mkt-body td:nth-child(7){display:none}
+  .mkt-body td{font-size:11.5px}
+  .mkt-body th:nth-child(1),.mkt-body td:nth-child(1){width:30%}
+  .mkt-body th:nth-child(2),.mkt-body td:nth-child(2){width:20%}
+  .mkt-body th:nth-child(3),.mkt-body td:nth-child(3){width:30%}
+  .mkt-body th:nth-child(5),.mkt-body td:nth-child(5){width:20%}
 }
 /* ===== 打工挑战（10 秒点击） ===== */
 #work{position:fixed;inset:0;background:rgba(16,20,25,.62);z-index:60;display:none;
@@ -1556,14 +1588,14 @@ function boardHTML(){const nw=netWorth();const list=npcNet(Date.now());list.push
 
 /* ===== 联机排行榜：ntfy 公共频道（免注册，消息保留约 12 小时） ===== */
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-const LB_TOPIC='froggy_lb_yui638';
+const LB_TOPIC='froggy_lb_yui638_v3';
 const LB_URL='https://ntfy.sh/'+LB_TOPIC;
-const LB_MIN_T=1796518674374;/* 只收录此时间之后发布的成绩，屏蔽开发期测试数据 */
+const LB_MIN_T=0;/* 0 = 全部收录（已换成全新频道 topic，并做了同名合并） */
 let lb={list:[],ok:false,at:0,fail:0,ppush:0,busy:false,pbusy:false,armed:false,started:false,boardOpen:false,dev:''};
 try{lb.dev=lsGet('froggyDev')||'';}catch(e){lb.dev='';}
 if(!lb.dev){lb.dev='u'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);try{lsSet('froggyDev',lb.dev);}catch(e){}}
-try{const arr=JSON.parse(lsGet('froggyLB')||'[]');if(Array.isArray(arr))lb.list=arr.filter(function(x){return x&&typeof x.id==='string'&&isFinite(Number(x.v))&&Number(x.t||0)>=LB_MIN_T;}).slice(0,200);}catch(e){}
-function lbCacheSave(){try{lsSet('froggyLB',JSON.stringify(lb.list.slice(0,200)));}catch(e){}}
+try{const arr=JSON.parse(lsGet('froggyLB3')||'[]');if(Array.isArray(arr))lb.list=arr.filter(function(x){return x&&typeof x.id==='string'&&isFinite(Number(x.v))&&Number(x.t||0)>=LB_MIN_T;}).slice(0,200);}catch(e){}
+function lbCacheSave(){try{lsSet('froggyLB3',JSON.stringify(lb.list.slice(0,200)));}catch(e){}}
 function lbMerge(items){
   let changed=false;
   (items||[]).forEach(function(o){
@@ -1581,13 +1613,20 @@ function lbMerge(items){
 }
 function lbMine(){return {id:lb.dev,n:String(S.name||'小蛙').slice(0,10),v:Math.round(netWorth()*100)/100,lv:S.level,c:(S.companies||[]).length,t:Date.now()};}
 function lbEntries(){
-  const list=lb.list.map(function(x){return {id:x.id,name:x.n,w:x.v,lv:x.lv,me:x.id===lb.dev};});
-  const nw=netWorth();
-  const me=list.find(function(x){return x.me;});
-  if(me){me.name=S.name;me.lv=S.level;me.w=Math.max(me.w,nw);}
-  else list.push({id:lb.dev,name:S.name,w:nw,lv:S.level,me:true});
-  list.sort(function(a,b){return b.w-a.w;});
-  return list;
+  const nw=netWorth(), meName=String(S.name||'小蛙');
+  const rows=lb.list.filter(function(x){return x.id!==lb.dev;}).map(function(x){return {id:x.id,name:x.n,w:x.v,lv:x.lv,me:false};});
+  rows.push({id:lb.dev,name:meName,w:nw,lv:S.level,me:true});
+  /* 同名合并：只显示一条（取最高身价），避免同一部手机多次重装/换存档后刷出一堆同名条目 */
+  const map={}, out=[];
+  rows.forEach(function(x){
+    const k=String(x.name||'');
+    const c=map[k];
+    if(!c){map[k]=x;out.push(x);return;}
+    if(x.w>c.w){c.w=x.w;c.lv=x.lv;}
+    if(x.me){c.me=true;c.id=x.id;c.name=meName;}
+  });
+  out.sort(function(a,b){return b.w-a.w;});
+  return out;
 }
 function lbFlush(){if(lb.pending){lb.pending=false;setTimeout(function(){lbPublish(true);},1200);}}
 function lbPublish(force){
