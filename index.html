@@ -350,8 +350,8 @@ h1{color:var(--title);letter-spacing:1px}
   .upload-label{display:none}
 
   #mkt{padding:6px}
-  .mkt-win{width:min(920px,92vw);max-width:92vw;height:96vh;max-height:none;border-radius:6px}
-  .mkt-title{padding:7px;font-size:15px;letter-spacing:1px}
+  .mkt-win{width:min(920px,92vw);max-width:92vw;height:96vh;height:94dvh;max-height:none;border-radius:6px}
+  .mkt-title{padding:5px;font-size:14.5px;letter-spacing:1px}
   .mkt-x{top:2px}
   .mkt-body{padding:10px 14px}
   .mkt-body table{font-size:12px}
@@ -361,23 +361,26 @@ h1{color:var(--title);letter-spacing:1px}
   .mkt-foot{padding:8px 14px}
   .mkt-foot b{font-size:14px}
   #kline{height:min(210px,34vh)}
-  /* 横屏详情：铺满可视区、K 线自适应高度，整块不滚动 */
-  .mkt-body.detail{display:flex;flex-direction:column;min-height:0;overflow-y:auto;overflow-x:hidden;padding:8px 12px}
-  .mkt-body.detail .detail-head{flex:0 0 auto;margin-bottom:6px;gap:10px}
+  /* 横屏详情：单列铺满宽度，K 线又大又完整；整个弹窗一条滚动条，避免嵌套滚动滑不动 */
+  .mkt-win.detail-win{overflow-y:auto;overscroll-behavior:contain}
+  .mkt-win.detail-win .mkt-title{position:sticky;top:0;z-index:6}
+  .mkt-win.detail-win .mkt-body{flex:0 0 auto;overflow:visible}
+  .mkt-body.detail{display:block;padding:6px 10px}
+  .mkt-body.detail .detail-head{display:flex;align-items:center;gap:8px;margin-bottom:4px}
   .mkt-body.detail .back{font-size:22px;padding:2px 6px}
-  .mkt-body.detail .d-name{font-size:17px}
-  .mkt-body.detail .d-sub{font-size:11px;margin-top:2px}
-  .mkt-body.detail .d-price{font-size:18px}
-  .mkt-body.detail .d-chg{padding:4px 12px;font-size:12px;margin-top:2px}
-  .mkt-body.detail .detail-grid{flex:1 1 auto;min-height:0;gap:12px;align-items:stretch}
-  .mkt-body.detail .chart-col{display:flex;flex-direction:column;min-height:0;flex:1 1 auto}
-  .mkt-body.detail .periods{flex:0 0 auto;margin-bottom:6px}
-  .mkt-body.detail .period{padding:6px 0;font-size:12px}
-  .mkt-body.detail .chart-meta{flex:0 0 auto;margin-bottom:4px;font-size:12px}
-  .mkt-body.detail #kline{flex:1 1 auto;height:auto;min-height:70px;width:100%}
-  .mkt-body.detail .chart-foot{flex:0 0 auto;margin-top:4px;font-size:11px}
-  .mkt-body.detail .pos-col{flex:0 1 320px;min-width:250px;max-width:46%;min-height:206px;overflow:hidden;display:flex;flex-direction:column;padding:8px 10px}
-  .mkt-body.detail .pos-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  .mkt-body.detail .d-name{font-size:16px}
+  .mkt-body.detail .d-sub{font-size:10.5px;margin-top:1px}
+  .mkt-body.detail .d-price{font-size:17px}
+  .mkt-body.detail .d-chg{padding:3px 10px;font-size:11px;margin-top:1px}
+  .mkt-body.detail .detail-grid{display:block}
+  .mkt-body.detail .chart-col{display:block;width:100%;min-width:0}
+  .mkt-body.detail .periods{margin-bottom:4px}
+  .mkt-body.detail .period{padding:5px 0;font-size:11.5px}
+  .mkt-body.detail .chart-meta{margin-bottom:3px;font-size:11.5px}
+  .mkt-body.detail #kline{height:clamp(128px,40vh,290px);min-height:128px;width:100%}
+  .mkt-body.detail .chart-foot{margin-top:3px;font-size:11px}
+  .mkt-body.detail .pos-col{margin-top:10px;max-width:none;min-width:0;display:block;overflow:visible;padding:10px 12px}
+  .mkt-body.detail .pos-scroll{overflow:visible;min-height:0;display:block}
   .mkt-body.detail .pos-col h4{margin:0 0 6px;padding-bottom:6px;font-size:13px}
   .mkt-body.detail .pos-empty{padding:14px 0}
   .mkt-body.detail .kv{margin:4px 0;font-size:12px}
@@ -1599,8 +1602,10 @@ function allTickers(){return Object.values(TICK);}
 
 function renderMkt(){
   const body=document.getElementById('mkt-body');
+  const mwin=document.querySelector('#mkt .mkt-win');
+  if(mwin){mwin.classList.toggle('detail-win',!!mktCurCode);mwin.scrollTop=0;}
   body.classList.toggle('detail',!!mktCurCode);
-  if(mktCurCode){body.innerHTML=detailHTML();afterDetail();return;}
+  if(mktCurCode){body.innerHTML=detailHTML();body.scrollTop=0;const mw=document.querySelector('#mkt .mkt-win');if(mw){mw.classList.add('detail-win');mw.scrollTop=0;}afterDetail();return;}
   if(mktView==='board'){body.innerHTML=boardHTML();return;}
   if(mktView==='mine-create'){renderCreate();return;}
   const tabs='<div class="tabs">'+
