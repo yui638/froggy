@@ -241,6 +241,7 @@ h1{color:var(--title);letter-spacing:1px}
 .networth b{font-size:13px}
 .subbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
 .iconbar{display:flex;gap:6px;flex:none}
+.subbar{flex-wrap:nowrap}.subbar .networth{min-width:0}.subbar.tight .iconbar{gap:4px}.subbar.tight .icon-btn{width:26px;height:26px;font-size:13px}.subbar .networth{flex:0 0 auto;white-space:nowrap}.subbar.tight2 .nw-rank{display:none}
 .icon-btn{width:30px;height:30px;flex:none;padding:0;border:none;border-radius:50%;cursor:pointer;
   background:var(--icon-bg);font-size:15px;line-height:1;display:flex;align-items:center;justify-content:center;
   box-shadow:0 2px 6px rgba(0,0,0,.12);transition:transform .15s,background .35s;position:relative}
@@ -575,7 +576,7 @@ h1{color:var(--title);letter-spacing:1px}
     <div class="coin-box">🪙 <span id="coin-display">0</span></div>
   </div>
   <div class="subbar" data-ui="sub">
-    <div class="networth">💎 身价 <b id="nw-display">0</b> · 🏆 榜 <span id="rank-display">--</span> 名</div>
+    <div class="networth">💎 身价 <b id="nw-display">0</b><span class="nw-rank"> · 🏆 榜 <span id="rank-display">--</span> 名</span></div>
     <div class="iconbar">
       <button id="theme-btn" class="icon-btn" title="白天 / 黑夜" aria-label="切换主题" onclick="toggleTheme()">🌙</button>
       <button id="bgm-btn" class="icon-btn" title="背景音乐" aria-label="背景音乐" onclick="toggleBgm()">🎵</button>
@@ -1242,7 +1243,25 @@ function updateUI(){
   const nw=netWorth();document.getElementById('nw-display').innerText=fmt(nw);
   document.getElementById('rank-display').innerText=myRank();
   const f=document.getElementById('frog-img');f.classList.toggle('dirty',S.clean<30);f.classList.toggle('sad',S.happy<30);
+  try{fitSubbar();}catch(e){}
 }
+// 竖屏下自动收缩「身价栏」：先缩字号，再缩图标，最后才藏名次，保证任何数字都不会顶出卡片边框
+function fitSubbar(){
+  var sbr=document.querySelector('.subbar');if(!sbr)return;
+  var nw=sbr.querySelector('.networth'),bar=sbr.querySelector('.iconbar');
+  var big=nw?nw.querySelector('b'):null;if(!nw)return;
+  nw.style.fontSize='';if(big)big.style.fontSize='';
+  sbr.classList.remove('tight');sbr.classList.remove('tight2');
+  function avail(){return sbr.clientWidth-((bar&&bar.offsetWidth)||0)-10;}
+  function setFs(v){nw.style.fontSize=v+'px';if(big)big.style.fontSize=(v+1)+'px';}
+  if(nw.offsetWidth<=avail())return;
+  sbr.classList.add('tight');
+  var fs=12;setFs(fs);var g=0;
+  while(nw.offsetWidth>avail()&&fs>11.5&&g++<10){fs-=0.5;setFs(fs);}
+  if(nw.offsetWidth>avail()){sbr.classList.add('tight2');}          // 仍然放不下：先藏名次
+  while(nw.offsetWidth>avail()&&fs>8.5&&g++<40){fs-=0.5;setFs(fs);} // 再继续缩字号
+}
+window.addEventListener('resize',function(){try{fitSubbar();}catch(e){}});
 let bubbleTimer;function showBubble(t){const b=document.getElementById('bubble');b.innerText=t;b.classList.add('show');clearTimeout(bubbleTimer);bubbleTimer=setTimeout(()=>b.classList.remove('show'),1900);}
 
 function uploadImage(ev){const file=ev.target.files[0];ev.target.value='';if(!file)return;if(!/^image\//.test(file.type))return showBubble('请选图片哦~');
@@ -1593,7 +1612,7 @@ function syncUIInputs(){
   }else{
     const u=uiCfg();
     const cap=Math.max(300,Math.min(1000,Math.round(window.innerWidth||1000)));
-    if(w){w.min=260;w.max=cap;w.step=4;if(u.w>cap)u.w=cap;w.value=u.w;}
+    if(w){w.min=260;w.max=cap;w.step=4;w.value=Math.min(u.w,cap);}
     if(h){h.min=0;h.max=1600;h.step=20;h.value=u.h;}
     if(x){x.min=-180;x.max=180;x.step=2;x.value=u.dx;}
     if(y){y.min=-240;y.max=240;y.step=2;y.value=u.dy;}
