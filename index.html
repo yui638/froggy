@@ -570,6 +570,11 @@ h1{color:var(--title);letter-spacing:1px}
 .unlock-btns{display:flex;gap:8px;margin-top:14px}
 .unlock-btns .set-btn{flex:1}
 .lb-tag{display:inline-block;margin-left:6px;padding:0 5px;border-radius:5px;font-size:10px;line-height:16px;background:#fb7299;color:#fff;vertical-align:1px}
+.lb-tag.net{background:#4a90d9}
+.lb-uid{font-size:10px;color:#9aa4ad;margin-left:4px;font-weight:normal}
+#rescue{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;display:none;text-align:center}
+#rescue button{border:none;border-radius:999px;padding:12px 20px;font-size:14px;font-family:inherit;font-weight:bold;color:#fff;background:linear-gradient(135deg,#ffa726,#f4511e);box-shadow:0 8px 22px rgba(244,81,30,.45);cursor:pointer;animation:rescuePulse 1.6s ease-in-out infinite}
+@keyframes rescuePulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
 </style>
 
 <link rel="manifest" href="manifest.webmanifest">
@@ -708,6 +713,7 @@ h1{color:var(--title);letter-spacing:1px}
       <button class="set-btn" onclick="exportUI()">📤 导出界面配置</button>
       <button class="set-btn" onclick="pickUIFile()">📥 导入界面配置</button>
       <div class="set-note" id="ui-note">当前 392 px 宽</div>
+      <div class="set-note" style="text-align:left;line-height:1.7">💡 万一把界面拖出屏幕或被挡住：设置会自动浮出「恢复默认布局」按钮；也可以长按页面空白处 1.5 秒急救。</div>
     </div>
     <div class="set-sec"><h4>跳蛙形象</h4>
       <button class="set-btn" onclick="pickImage()">📷 从相册选择新形象</button>
@@ -1097,6 +1103,12 @@ function boot(){
   if(boot.done)return;boot.done=true;try{bindWorkTap();}catch(e){}try{lbStart();}catch(e){}
   let base=0;try{const raw=localStorage.getItem(SAVE_KEY);if(raw)base=Number((JSON.parse(raw)||{}).savedAt||0)||0;}catch(e){}
   loadGame();
+  try{if(/resetui/i.test(String(location.search||'')+String(location.hash||'')))emergencyResetUI();}catch(e){}
+  try{if(!S.name||S.name==='呱呱'||S.name==='小蛙'){S.name='蛙友'+String(lb.dev||'').slice(-4).toUpperCase();saveGame(false);}}catch(e){}
+  setTimeout(function(){try{uiGuard();}catch(e){}},900);
+  window.addEventListener('resize',function(){setTimeout(function(){try{uiGuard();}catch(e){}},250);});
+  window.addEventListener('orientationchange',function(){setTimeout(function(){try{uiGuard();}catch(e){}},450);});
+  setInterval(function(){try{uiGuard();}catch(e){}},3000);
   cloudLoad(base).then(function(){
     if(!S.savedAt)S.savedAt=Date.now();
     cloud.ready=true;cloudPush();
@@ -1665,6 +1677,7 @@ function applyUI(){
   r.setProperty('--ui-h',(u.h||0)+'px');
   UI_TARGETS.forEach(function(t){if(t.k!=='all'){try{applyUIEl(t.k);}catch(e){}}});
   syncUIInputs();
+  try{uiGuard();}catch(e){}
 }
 function uiNum(n){return (n>0?'+':'')+Math.round(n);}
 function uiSetLabel(id,txt){const el=document.getElementById(id);if(el)el.textContent=txt;}
@@ -1717,7 +1730,7 @@ function commitUI(){uiCfg();saveGame();Sfx.play('tap');}
 function resetUI(){
   if(uiTarget==='all'){const e=uiCfg().els;S.ui={w:UI_DEF.w,h:0,dx:UI_DEF.dx,dy:UI_DEF.dy,els:e||{}};}
   else{try{delete S.ui.els[uiTarget];}catch(e){}}
-  applyUI();saveGame();toast('↺ '+(uiTarget==='all'?'整体界面':uiTargetName(uiTarget))+' 已恢复默认');
+  applyUI();try{rescueShow(false);}catch(e){}saveGame();toast('↺ '+(uiTarget==='all'?'整体界面':uiTargetName(uiTarget))+' 已恢复默认');
 }
 function exportUI(){
   try{
@@ -1764,9 +1777,70 @@ function importUIFile(ev){
 })();
 
 
+/* ===== 界面救援：布局被拖出屏幕 / 被挡住时可以自救 ===== */
+function uiAnyOpen(){
+  var ids=['set','mkt','rec','work','lb','editor','install','unlock'];
+  for(var i=0;i<ids.length;i++){var e=document.getElementById(ids[i]);if(e&&getComputedStyle(e).display!=='none')return true;}
+  return false;
+}
+function uiBroken(){
+  try{
+    if(uiAnyOpen())return false;
+    var c=document.querySelector('.game-container');if(!c)return false;
+    var vw=window.innerWidth||document.documentElement.clientWidth||0;
+    var vh=window.innerHeight||document.documentElement.clientHeight||0;
+    if(!vw||!vh)return false;
+    var r=c.getBoundingClientRect();
+    if(r.width<200||r.height<120)return true;
+    var visW=Math.max(0,Math.min(r.right,vw)-Math.max(r.left,0));
+    var visH=Math.max(0,Math.min(r.bottom,vh)-Math.max(r.top,0));
+    if(visW<150||visH<130)return true;
+    var g=document.getElementById('set-btn');
+    if(g){
+      var b=g.getBoundingClientRect();
+      if(b.width<16||b.height<12)return true;
+      var cx=b.left+b.width/2,cy=b.top+b.height/2;
+      if(cx<8||cy<8||cx>vw-8||cy>vh-8)return true;
+      var hit=document.elementFromPoint(cx,cy);
+      if(!hit)return true;
+      if(!(hit===g||(g.contains&&g.contains(hit))||(hit.closest&&hit.closest('#set-btn')===g)))return true;
+    }
+  }catch(e){}
+  return false;
+}
+function rescueShow(v){
+  var el=document.getElementById('rescue');if(!el)return;
+  el.style.display=v?'block':'none';
+}
+function uiGuard(){try{rescueShow(uiBroken());}catch(e){}}
+function emergencyResetUI(){
+  try{if(typeof S!=='undefined'&&S){S.ui={w:UI_DEF.w,h:0,dx:UI_DEF.dx,dy:UI_DEF.dy,els:{}};}}catch(e){}
+  try{applyUI();}catch(e){}
+  try{rescueShow(false);}catch(e){}
+  try{saveGame();}catch(e){}
+  try{toast('🛠 已恢复默认布局');}catch(e){}
+  try{Sfx.play('levelup');}catch(e){}
+}
+(function rescueLongPress(){
+  var t=null,ox=0,oy=0,armed=false;
+  function cancel(){if(t){clearTimeout(t);t=null;}armed=false;}
+  function onDown(e){
+    if(!e||!e.target)return;
+    var tg=e.target;
+    if(tg.closest&&tg.closest('#set,#mkt,#rec,#work,#lb,#editor,#install,#unlock,#rescue,.panel,.mkt-win,.wk-win,button,input,select,textarea,a'))return;
+    armed=true;ox=e.clientX||0;oy=e.clientY||0;
+    if(t)clearTimeout(t);
+    t=setTimeout(function(){if(!armed)return;armed=false;emergencyResetUI();},1500);
+  }
+  document.addEventListener('pointerdown',onDown,{passive:true});
+  document.addEventListener('pointerup',cancel,{passive:true});
+  document.addEventListener('pointercancel',cancel,{passive:true});
+  document.addEventListener('pointermove',function(e){if(!armed)return;if(Math.abs((e.clientX||0)-ox)>12||Math.abs((e.clientY||0)-oy)>12)cancel();},{passive:true});
+})();
+
 /* ===== 设置中心 ===== */
 function openSet(){try{var ni=document.getElementById('set-nick');ni.value=S.name;if(TOY.rankOk){ni.disabled=true;ni.placeholder='跟随 B站昵称';ni.value=toyNick();}updateLbUI();}catch(e){}syncSetUI();updateSetNote();updateCloudUI();updateInstallNote();Sfx.play('swoosh');document.getElementById('set').style.display='flex';}
-function closeSet(){Sfx.play('swoosh');document.getElementById('set').style.display='none';}
+function closeSet(){Sfx.play('swoosh');document.getElementById('set').style.display='none';try{uiGuard();}catch(e){}}
 function updateSetNote(){
   const el=document.getElementById('set-note');if(!el)return;
   let n=0;
@@ -2273,14 +2347,17 @@ function lbMerge(items){
     const ot=Number(o.t)||0;if(ot&&ot<LB_MIN_T)return;
     const n=(String(o.n==null?'':o.n).replace(/[<>]/g,'').trim().slice(0,10))||'无名小蛙';
     const lv=Math.max(1,Math.min(999,Math.floor(Number(o.lv))||1));
+    const b=Number(o.b)?1:0;
+    const av=String(o.av||'').replace(/["'<>\s]/g,'').slice(0,300);
     const cur=lb.list.find(function(x){return x.id===o.id;});
-    if(!cur){lb.list.push({id:o.id,n:n,v:v,lv:lv,c:Number(o.c)||0,t:Number(o.t)||Date.now()});changed=true;}
-    else if(v>cur.v+0.5||n!==cur.n){if(v>cur.v)cur.v=v;cur.n=n;cur.lv=lv;changed=true;}
+    if(!cur){lb.list.push({id:o.id,b:b,n:n,v:v,lv:lv,c:Number(o.c)||0,t:Number(o.t)||Date.now(),av:av});changed=true;}
+    else if(v>cur.v+0.5||n!==cur.n||b!==Number(cur.b||0)||(av&&av!==cur.av)){
+      if(v>cur.v)cur.v=v;cur.n=n;cur.lv=lv;if(b)cur.b=1;if(av)cur.av=av;changed=true;
+    }
   });
   if(changed){const cut=Date.now()-7*86400000;lb.list=lb.list.filter(function(x){return !x.t||x.t>cut;});lb.list.sort(function(a,b){return b.v-a.v;});lb.list=lb.list.slice(0,200);lbCacheSave();}
   return changed;
 }
-
 /* ===== 玩家公司共享：把自己创办的公司广播出去，别人也能看到并投资 ===== */
 let lbCo={};
 try{const saved=JSON.parse(lsGet('froggyCO')||'{}');if(saved&&typeof saved==='object')lbCo=saved;}catch(e){lbCo={};}
@@ -2335,29 +2412,39 @@ function lbPublishCo(force){
     return fetch(LB_URL,{method:'POST',body:body,cache:'no-store'}).then(function(r){return r.ok;}).catch(function(){return false;});
   })).then(function(){lb.cbusy=false;}).catch(function(){lb.cbusy=false;});
 }
-function lbMine(){return {b:TOY.rankOk?1:0,id:lb.dev,n:String(S.name||'小蛙').slice(0,10),v:Math.round(netWorth()*100)/100,lv:S.level,c:(S.companies||[]).length,t:Date.now()};}
+function lbUid(){
+  /* B站 玩家用 toyOpenId 派生固定 id，公网看到的同一个人不会因为设备变化而变成新玩家 */
+  try{var p=(TOY.profile||{}),oid=String(p.toyOpenId||'');if(oid)return 'b'+coHash(oid).toString(36);}catch(e){}
+  return lb.dev;
+}
+function lbMine(){return {b:TOY.rankOk?1:0,id:lbUid(),n:String(S.name||'小蛙').slice(0,10),v:Math.round(netWorth()*100)/100,lv:S.level,c:(S.companies||[]).length,t:Date.now(),av:TOY.rankOk?String(toyAvatar()||'').slice(0,300):''};}
 function lbEntries(){
-  var nw=netWorth(), meName=String(S.name||"小蛙");
+  var nw=netWorth(), meName=String(S.name||'小蛙');
   var rows=[];
   if(TOY.rankOk){(TOY.remote||[]).forEach(function(x){
-    rows.push({id:x.id,name:String(x.name||"").slice(0,16),w:Number(x.w)||0,lv:0,avatar:x.avatar||"",rank:Number(x.rank)||0,src:"bili",me:!!x.me});
+    rows.push({id:'toy#'+(x.rank||x.id||x.name),name:String(x.name||'').slice(0,16),w:Number(x.w)||0,lv:0,avatar:String(x.avatar||''),rank:Number(x.rank)||0,src:'bili',me:!!x.me});
   });}
-  lb.list.filter(function(x){return x.id!==lb.dev&&!(Number(x.v)<=1000.5&&Number(x.lv||1)<=1&&!Number(x.c||0));}).forEach(function(x){
-    rows.push({id:x.id,name:String(x.n||"小蛙").slice(0,16),w:Number(x.v)||0,lv:Number(x.lv)||1,avatar:"",rank:0,src:x.b?"bili":"net",me:false});
+  lb.list.forEach(function(x){
+    if(x.id===lb.dev||x.id===lbUid())return;
+    /* B站 内：B站 玩家已经由官方榜单完整给出，不再用公共频道里的回声重复一次 */
+    if(TOY.rankOk&&Number(x.b))return;
+    if(Number(x.v)<=1000.5&&Number(x.lv||1)<=1&&!Number(x.c||0))return;
+    rows.push({id:String(x.id||''),name:String(x.n||'小蛙').slice(0,16),w:Number(x.v)||0,lv:Number(x.lv)||1,avatar:String(x.av||''),rank:0,src:Number(x.b)?'bili':'net',me:false});
   });
   var map={},out=[];
   rows.forEach(function(x){
-    var k=String(x.name||"");
+    if(x.me){var mk='me',mc=map[mk];if(mc){mc.w=Math.max(mc.w,x.w);mc.lv=S.level||mc.lv;if(x.avatar&&!mc.avatar)mc.avatar=x.avatar;if(x.rank&&!mc.rank)mc.rank=x.rank;return;}map[mk]=x;out.push(x);return;}
+    var k=x.id?('i:'+x.id):('n:'+x.name);
     var c=map[k];
     if(!c){map[k]=x;out.push(x);return;}
     if(x.w>c.w){c.w=x.w;c.lv=x.lv;}
     if(x.avatar&&!c.avatar)c.avatar=x.avatar;
     if(x.rank&&!c.rank)c.rank=x.rank;
-    if(x.src==="bili")c.src="bili";
+    if(x.src==='bili')c.src='bili';
     if(x.me)c.me=true;
   });
   var me=null;out.forEach(function(x){if(x.me)me=x;});
-  if(!me){out.push({id:lb.dev,name:meName,w:nw,lv:S.level,avatar:"",rank:0,src:"me",me:true});}
+  if(!me){out.push({id:lbUid(),name:meName,w:nw,lv:S.level,avatar:TOY.rankOk?String(toyAvatar()||''):'',rank:0,src:TOY.rankOk?'bili':'me',me:true});}
   else {me.w=Math.max(me.w,nw);me.lv=S.level||me.lv;}
   out.sort(function(a,b){return b.w-a.w;});
   return out;
@@ -2435,13 +2522,14 @@ function renderBoard(){
   else if(lb.ok)st="🌐 已连接联机榜 · 最近 12 小时活跃 "+players.length+" 位";
   else st="⚠️ 联机榜暂时连不上（先看下面的本机对手榜，会自动重试）";
   h+="<div class=\"lb-status"+(TOY.rankOk||lb.ok?" on":"")+"\">"+st+"</div>";
+  var nameCount={};players.forEach(function(x){var k=String(x.name||"");nameCount[k]=(nameCount[k]||0)+1;});
   h+="<div class=\"lb-sec\">🌐 玩家身价榜</div>";
   if(players.length<=1)h+="<div class=\"lb-empty\">还没有别的玩家上榜 —— 分享给朋友一起冲榜！</div>";
   players.slice(0,50).forEach(function(x,i){
     var no=i+1;var medal=no===1?"🥇":no===2?"🥈":no===3?"🥉":no;
-    var tag=(TOY.rankOk||lb.list.length)&&x.src==="bili"?"<span class=\"lb-tag\">B站</span>":"";
+    var tag=x.src==="bili"?"<span class=\"lb-tag\">B站</span>":(TOY.rankOk?"<span class=\"lb-tag net\">公网</span>":"");
     h+="<div class=\"rank-row"+(x.me?" me":"")+"\"><div class=\"rank-no\"><span class=\"medal\">"+medal+"</span></div>"+
-      "<div class=\"rank-name\">"+(x.avatar?"<i class=\"lb-ava\" style=\"background-image:url("+x.avatar+")\"></i>":"")+esc(x.name)+(x.me?"（你）":"")+tag+(x.lv?"<span class=\"lb-lv\">Lv."+x.lv+"</span>":"")+"</div>"+
+      "<div class=\"rank-name\">"+(x.avatar?"<i class=\"lb-ava\" style=\"background-image:url("+x.avatar+")\"></i>":"")+esc(x.name)+(x.me?"（你）":"")+(nameCount[x.name]>1&&!x.me?"<span class=\"lb-uid\">#"+esc(String(x.id||"").slice(-4)).toUpperCase()+"</span>":"")+tag+(x.lv?"<span class=\"lb-lv\">Lv."+x.lv+"</span>":"")+"</div>"+
       "<div class=\"rank-w\">🪙 "+fmtI(x.w)+"</div></div>";
   });
   h+="<div class=\"lb-sec\">🤖 本机对手榜（AI）</div>";
@@ -2662,6 +2750,7 @@ window.addEventListener('beforeunload',saveGame);
 if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',boot);setTimeout(boot,1200);}else{boot();}
 </script>
 <audio id="bgm" loop preload="none"></audio>
+<div id="rescue"><button type="button" onclick="emergencyResetUI()">🛠 界面错位了？点这里恢复默认布局</button></div>
 <script>
 /* 公网版：BGM 是独立文件，页面先出、音乐后台补 */
 (function(){
