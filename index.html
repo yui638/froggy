@@ -688,8 +688,15 @@ h1{color:var(--title);letter-spacing:1px}
         <button class="track-opt on" data-track="frog" onclick="pickTrack('frog')">🐸 小跳蛙</button>
         <button class="track-opt" data-track="wine" onclick="pickTrack('wine')">🍻 朋友的酒</button>
         <button class="track-opt" data-track="rain" onclick="pickTrack('rain')">🌧️ 雨爱</button>
+        <button class="track-opt" data-track="custom" id="track-custom" style="display:none" onclick="pickTrack('custom')">📂 我的歌</button>
       </div>
       <div class="set-note" id="track-note">当前：小跳蛙</div>
+      <div class="track-row" style="margin-top:6px">
+        <button class="track-opt" onclick="pickCustomBgm()">📂 选手机里的歌</button>
+        <button class="track-opt" id="custom-clear" style="display:none" onclick="clearCustomBgm()">🗑 删掉我的歌</button>
+      </div>
+      <div class="set-note" id="custom-note">可以用自己手机里的歌曲当背景音乐（只存在本机，不会上传）</div>
+      <input type="file" id="bgm-file" accept="audio/*,.mp3,.m4a,.aac,.ogg,.wav,.flac" style="display:none" onchange="onCustomBgmFile(event)">
     </div>
     <div class="set-sec"><h4>界面布局</h4>
       <div class="ui-line"><label>编辑范围</label><select id="ui-target" onchange="pickUITarget(this.value)">
@@ -881,12 +888,61 @@ const BGM_INFO=[
   {id:'rain',name:'雨爱',emoji:'🌧️'}
 ];
 const BGM_SRC={frog:'bgm.mp3',wine:'bgm2.mp3',rain:'bgm3.mp3'};
+/* ===== 自定义背景音乐：从手机里选歌（只存本机 IndexedDB，不上传） ===== */
+const CUSTOM_TRACK='custom';
+const CUSTOM_BGM={url:'',name:'',ready:false};
+function bgmSrcOf(id){try{if(id===CUSTOM_TRACK)return CUSTOM_BGM.url||'';}catch(e){}return BGM_SRC[id]||'';}
+function bgmKnown(id){if(id===CUSTOM_TRACK)return !!CUSTOM_BGM.url;return !!BGM_SRC[id];}
+function bgmIdbOpen(){return new Promise(function(res,rej){try{var r=indexedDB.open('froggyBgmDB',1);r.onupgradeneeded=function(){try{r.result.createObjectStore('files');}catch(e){}};r.onsuccess=function(){res(r.result);};r.onerror=function(){rej(r.error);};}catch(e){rej(e);}});}
+function bgmIdbPut(v){return bgmIdbOpen().then(function(db){return new Promise(function(res,rej){try{var tx=db.transaction('files','readwrite');tx.objectStore('files').put(v,'custom');tx.oncomplete=function(){res(true);};tx.onerror=function(){rej(tx.error);};}catch(e){rej(e);}});});}
+function bgmIdbGet(){return bgmIdbOpen().then(function(db){return new Promise(function(res,rej){try{var tx=db.transaction('files','readonly'),q=tx.objectStore('files').get('custom');q.onsuccess=function(){res(q.result);};q.onerror=function(){rej(q.error);};}catch(e){rej(e);}});});}
+function bgmIdbDel(){return bgmIdbOpen().then(function(db){return new Promise(function(res){try{var tx=db.transaction('files','readwrite');tx.objectStore('files').delete('custom');tx.oncomplete=function(){res(true);};tx.onerror=function(){res(false);};}catch(e){res(false);}});});}
+function customBgmUI(){
+  var b=document.getElementById('track-custom'),c=document.getElementById('custom-clear'),n=document.getElementById('custom-note');
+  if(b)b.style.display=CUSTOM_BGM.ready?'':'none';
+  if(c)c.style.display=CUSTOM_BGM.ready?'':'none';
+  if(n)n.innerText=CUSTOM_BGM.ready?('🎧 我的歌：'+CUSTOM_BGM.name+'（只存在这台手机里）'):'可以用自己手机里的歌曲当背景音乐（只存在本机，不会上传）';
+}
+function customBgmLoad(){
+  customBgmUI();
+  if(CUSTOM_BGM.ready||customBgmLoad.done)return;customBgmLoad.done=true;
+  bgmIdbGet().then(function(rec){
+    if(!rec||!rec.blob)return;
+    try{if(CUSTOM_BGM.url)URL.revokeObjectURL(CUSTOM_BGM.url);}catch(e){}
+    CUSTOM_BGM.url=URL.createObjectURL(rec.blob);CUSTOM_BGM.name=rec.name||'我的歌';CUSTOM_BGM.ready=true;customBgmUI();
+    try{if(S.bgmTrack===CUSTOM_TRACK)Bgm.setTrack(CUSTOM_TRACK);}catch(e){}
+    try{syncSetUI();}catch(e){}
+  }).catch(function(){});
+}
+function pickCustomBgm(){var f=document.getElementById('bgm-file');if(f){try{f.value='';}catch(e){}f.click();}}
+function onCustomBgmFile(ev){
+  var f=ev&&ev.target&&ev.target.files&&ev.target.files[0];if(!f)return;
+  var okType=/^audio\//i.test(f.type||'')||/\.(mp3|m4a|aac|ogg|oga|opus|wav|flac|weba|webm)$/i.test(f.name||'');
+  if(!okType){showBubble('😅 这个文件不是音频，换一首吧');Sfx.play('error');return;}
+  if(f.size>80*1024*1024){showBubble('😅 歌曲太大了（不超过 80MB）');Sfx.play('error');return;}
+  try{if(CUSTOM_BGM.url)URL.revokeObjectURL(CUSTOM_BGM.url);}catch(e){}
+  CUSTOM_BGM.url=URL.createObjectURL(f);
+  CUSTOM_BGM.name=String(f.name||'我的歌').replace(/\.[^.]+$/,'').slice(0,24);
+  CUSTOM_BGM.ready=true;customBgmUI();
+  bgmIdbPut({name:CUSTOM_BGM.name,type:f.type||'',blob:f}).catch(function(){});
+  S.bgmTrack=CUSTOM_TRACK;try{Bgm.setTrack(CUSTOM_TRACK);}catch(e){}
+  try{updateBgmBtn();syncSetUI();saveGame();}catch(e){}
+  showBubble('🎧 已换成「'+CUSTOM_BGM.name+'」');Sfx.play('levelup');
+}
+function clearCustomBgm(){
+  try{if(CUSTOM_BGM.url)URL.revokeObjectURL(CUSTOM_BGM.url);}catch(e){}
+  CUSTOM_BGM.url='';CUSTOM_BGM.name='';CUSTOM_BGM.ready=false;customBgmUI();
+  bgmIdbDel().catch(function(){});
+  if(S.bgmTrack===CUSTOM_TRACK){S.bgmTrack='frog';try{Bgm.setTrack('frog');}catch(e){}}
+  try{updateBgmBtn();syncSetUI();saveGame();}catch(e){}
+  showBubble('🗑 已删除我选的歌');Sfx.play('tap');
+}
 const BGM_VOL=0.26;
 const Bgm=(function(){
   let el=null;
   let want=lsGet('froggyBgm')!=='0';
   let track=lsGet('froggyBgmTrack')||'frog';
-  if(!BGM_SRC[track])track='frog';
+  if(!bgmKnown(track))track='frog';
   function elRef(){if(!el||!el.isConnected)el=document.getElementById('bgm');return el;}
   // 换歌时直接换一个新 <audio> 元素，彻底断开旧音频管线（部分手机浏览器改 src 后仍在放旧歌）
   function mount(){
@@ -904,12 +960,12 @@ const Bgm=(function(){
   function attach(){
     var a=mount();
     a.setAttribute('data-track',track);
-    try{a.setAttribute('src',BGM_SRC[track]);a.load();}catch(e){}
+    var _s=bgmSrcOf(track);try{if(_s)a.setAttribute('src',_s);a.load();}catch(e){}
     return a;
   }
   function applySrc(){
     var a=elRef();
-    var src=BGM_SRC[track];
+    var src=bgmSrcOf(track);
     if(!a||!src)return a;
     if(a.getAttribute('data-track')===track&&a.getAttribute('src'))return a;
     return attach();
@@ -925,7 +981,7 @@ const Bgm=(function(){
     get on(){return want;},
     get track(){return track;},
     setTrack(id){
-      if(!BGM_SRC[id])return track;
+      if(!bgmKnown(id))return track;
       if(id!==track){
         var a=document.getElementById('bgm');
         if(a){try{a.pause();}catch(e){}}
@@ -939,24 +995,26 @@ const Bgm=(function(){
         setTimeout(function(){
           try{
             var a=document.getElementById('bgm');
-            var src=BGM_SRC[wantTrack]||'';
+            var src=bgmSrcOf(wantTrack)||'';
             if(!a||!want||document.hidden||src.indexOf('data:')===0)return;
             var name=src.split('/').pop();
-            if((a.currentSrc||'').indexOf(name)<0){el=null;attach();start();}
+            var okNow=(src.indexOf('blob:')===0)?((a.currentSrc||'')===src):((a.currentSrc||'').indexOf(name)>=0);
+            if(!okNow){el=null;attach();start();}
           }catch(e){}
         },1300);
       }catch(e){}
       return track;
     },
-    syncTrack(){try{if(S.bgmTrack&&BGM_SRC[S.bgmTrack]&&S.bgmTrack!==track){track=S.bgmTrack;el=null;attach();lsSet('froggyBgmTrack',track);}}catch(e){}},
+    syncTrack(){try{if(S.bgmTrack&&bgmKnown(S.bgmTrack)&&S.bgmTrack!==track){track=S.bgmTrack;el=null;attach();lsSet('froggyBgmTrack',track);}}catch(e){}},
     prefetch(){var a=elRef();if(!a||a.readyState>0)return;applySrc();try{a.preload='auto';a.load();}catch(e){}},
     toggle(){want=!want;lsSet('froggyBgm',want?'1':'0');if(want)start();else stop();return want;},
     unlock(){if(want&&!document.hidden)start();},
     sync(){if(document.hidden)stop();else if(want)start();}
   };
 })();
-function trackName(id){for(var i=0;i<BGM_INFO.length;i++)if(BGM_INFO[i].id===id)return BGM_INFO[i].name;return '小跳蛙';}
+function trackName(id){if(id===CUSTOM_TRACK)return CUSTOM_BGM.name||'我的歌';for(var i=0;i<BGM_INFO.length;i++)if(BGM_INFO[i].id===id)return BGM_INFO[i].name;return '小跳蛙';}
 function pickTrack(id){
+  if(id===CUSTOM_TRACK&&!CUSTOM_BGM.ready){pickCustomBgm();return;}
   const t=Bgm.setTrack(id);
   updateBgmBtn();syncSetUI();
   showBubble(Bgm.on?'🎵 正在播放：'+trackName(t):'🎵 已选「'+trackName(t)+'」，打开背景音乐就播');
@@ -1006,7 +1064,7 @@ function syncSetUI(){
   const dark=document.documentElement.getAttribute('data-theme')==='dark';
   const l=document.getElementById('set-theme-light'),d=document.getElementById('set-theme-dark');
   if(l)l.classList.toggle('on',!dark);if(d)d.classList.toggle('on',dark);
-  try{var tops=document.querySelectorAll('.track-opt');for(var i=0;i<tops.length;i++)tops[i].classList.toggle('on',tops[i].getAttribute('data-track')===Bgm.track);var tn=document.getElementById('track-note');if(tn)tn.innerText='当前：'+trackName(Bgm.track)+(Bgm.on?'（播放中）':'（已关闭）');}catch(e){}
+  try{var tops=document.querySelectorAll('.track-opt');for(var i=0;i<tops.length;i++)tops[i].classList.toggle('on',tops[i].getAttribute('data-track')===Bgm.track);var tn=document.getElementById('track-note');if(tn)tn.innerText='当前：'+trackName(Bgm.track)+(Bgm.on?'（播放中）':'（已关闭）');try{customBgmUI();}catch(e){}}catch(e){}
   const bg=document.getElementById('set-bgm'),sf=document.getElementById('set-sfx');
   if(bg)bg.classList.toggle('on',Bgm.on);if(sf)sf.classList.toggle('on',Sfx.on);
 }
@@ -1103,6 +1161,7 @@ function boot(){
   if(boot.done)return;boot.done=true;try{bindWorkTap();}catch(e){}try{lbStart();}catch(e){}
   let base=0;try{const raw=localStorage.getItem(SAVE_KEY);if(raw)base=Number((JSON.parse(raw)||{}).savedAt||0)||0;}catch(e){}
   loadGame();
+  try{customBgmLoad();}catch(e){}
   try{if(/resetui/i.test(String(location.search||'')+String(location.hash||'')))emergencyResetUI();}catch(e){}
   try{if(!S.name||S.name==='呱呱'||S.name==='小蛙'){S.name='蛙友'+String(lb.dev||'').slice(-4).toUpperCase();saveGame(false);}}catch(e){}
   setTimeout(function(){try{uiGuard();}catch(e){}},900);
