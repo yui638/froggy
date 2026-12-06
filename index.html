@@ -863,21 +863,69 @@ const Bgm=(function(){
   let want=lsGet('froggyBgm')!=='0';
   let track=lsGet('froggyBgmTrack')||'frog';
   if(!BGM_SRC[track])track='frog';
-  function elRef(){if(!el)el=document.getElementById('bgm');return el;}
-  function applySrc(){const a=elRef();if(!a)return;const src=BGM_SRC[track];if(!src)return;
-    if(a.getAttribute('data-track')!==track){a.setAttribute('data-track',track);try{a.src=src;}catch(e){}}}
-  function start(){const a=elRef();if(!a||!want)return;applySrc();
-    try{a.loop=true;a.volume=BGM_VOL;const p=a.play();if(p&&p.catch)p.catch(function(){});}catch(e){}}
-  function stop(){const a=elRef();if(a){try{a.pause();}catch(e){}}}
+  function elRef(){if(!el||!el.isConnected)el=document.getElementById('bgm');return el;}
+  // 换歌时直接换一个新 <audio> 元素，彻底断开旧音频管线（部分手机浏览器改 src 后仍在放旧歌）
+  function mount(){
+    var old=document.getElementById('bgm');
+    var a=document.createElement('audio');
+    a.id='bgm';a.loop=true;a.preload='auto';
+    try{a.volume=BGM_VOL;}catch(e){}
+    if(old&&old.parentNode){
+      try{old.pause();}catch(e){}
+      try{old.removeAttribute('src');old.load();}catch(e){}
+      old.parentNode.replaceChild(a,old);
+    }else{document.body.appendChild(a);}
+    el=a;return a;
+  }
+  function attach(){
+    var a=mount();
+    a.setAttribute('data-track',track);
+    try{a.setAttribute('src',BGM_SRC[track]);a.load();}catch(e){}
+    return a;
+  }
+  function applySrc(){
+    var a=elRef();
+    var src=BGM_SRC[track];
+    if(!a||!src)return a;
+    if(a.getAttribute('data-track')===track&&a.getAttribute('src'))return a;
+    return attach();
+  }
+  function start(){
+    if(!want||document.hidden)return;
+    applySrc();
+    var a=elRef();if(!a)return;
+    try{a.loop=true;a.volume=BGM_VOL;var p=a.play();if(p&&p.catch)p.catch(function(){});}catch(e){}
+  }
+  function stop(){var a=document.getElementById('bgm');if(a){try{a.pause();}catch(e){}}}
   return{
     get on(){return want;},
     get track(){return track;},
-    setTrack(id){if(!BGM_SRC[id])return track;
-      if(id!==track){const a=elRef();if(a){try{a.pause();a.currentTime=0;}catch(e){}}track=id;applySrc();}
+    setTrack(id){
+      if(!BGM_SRC[id])return track;
+      if(id!==track){
+        var a=document.getElementById('bgm');
+        if(a){try{a.pause();}catch(e){}}
+        track=id;el=null;attach();
+      }
       lsSet('froggyBgmTrack',track);try{S.bgmTrack=track;}catch(e){}
-      if(want)start();return track;},
-    syncTrack(){try{if(S.bgmTrack&&BGM_SRC[S.bgmTrack]&&S.bgmTrack!==track){track=S.bgmTrack;lsSet('froggyBgmTrack',track);applySrc();}}catch(e){}},
-    prefetch(){const a=elRef();if(!a||a.readyState>0)return;applySrc();try{a.preload='auto';a.load();}catch(e){}},
+      if(want)start();
+      // 自检：1.3 秒后如果实际在播的还是旧曲目，再重建一次（个别浏览器会忽略 src 变更）
+      try{
+        var wantTrack=track;
+        setTimeout(function(){
+          try{
+            var a=document.getElementById('bgm');
+            var src=BGM_SRC[wantTrack]||'';
+            if(!a||!want||document.hidden||src.indexOf('data:')===0)return;
+            var name=src.split('/').pop();
+            if((a.currentSrc||'').indexOf(name)<0){el=null;attach();start();}
+          }catch(e){}
+        },1300);
+      }catch(e){}
+      return track;
+    },
+    syncTrack(){try{if(S.bgmTrack&&BGM_SRC[S.bgmTrack]&&S.bgmTrack!==track){track=S.bgmTrack;el=null;attach();lsSet('froggyBgmTrack',track);}}catch(e){}},
+    prefetch(){var a=elRef();if(!a||a.readyState>0)return;applySrc();try{a.preload='auto';a.load();}catch(e){}},
     toggle(){want=!want;lsSet('froggyBgm',want?'1':'0');if(want)start();else stop();return want;},
     unlock(){if(want&&!document.hidden)start();},
     sync(){if(document.hidden)stop();else if(want)start();}
