@@ -1482,16 +1482,18 @@ function boardHTML(){const nw=netWorth();const list=npcNet(Date.now());list.push
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 const LB_TOPIC='froggy_lb_yui638';
 const LB_URL='https://ntfy.sh/'+LB_TOPIC;
+const LB_MIN_T=1796517543311;/* 只收录此时间之后发布的成绩，屏蔽开发期测试数据 */
 let lb={list:[],ok:false,at:0,fail:0,ppush:0,busy:false,pbusy:false,armed:false,started:false,boardOpen:false,dev:''};
 try{lb.dev=lsGet('froggyDev')||'';}catch(e){lb.dev='';}
 if(!lb.dev){lb.dev='u'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);try{lsSet('froggyDev',lb.dev);}catch(e){}}
-try{const arr=JSON.parse(lsGet('froggyLB')||'[]');if(Array.isArray(arr))lb.list=arr.filter(function(x){return x&&typeof x.id==='string'&&isFinite(Number(x.v));}).slice(0,200);}catch(e){}
+try{const arr=JSON.parse(lsGet('froggyLB')||'[]');if(Array.isArray(arr))lb.list=arr.filter(function(x){return x&&typeof x.id==='string'&&isFinite(Number(x.v))&&Number(x.t||0)>=LB_MIN_T;}).slice(0,200);}catch(e){}
 function lbCacheSave(){try{lsSet('froggyLB',JSON.stringify(lb.list.slice(0,200)));}catch(e){}}
 function lbMerge(items){
   let changed=false;
   (items||[]).forEach(function(o){
     if(!o||typeof o.id!=='string'||!o.id)return;
     const v=Number(o.v);if(!isFinite(v)||v<0||v>1e13)return;
+    const ot=Number(o.t)||0;if(ot&&ot<LB_MIN_T)return;
     const n=(String(o.n==null?'':o.n).replace(/[<>]/g,'').trim().slice(0,10))||'无名小蛙';
     const lv=Math.max(1,Math.min(999,Math.floor(Number(o.lv))||1));
     const cur=lb.list.find(function(x){return x.id===o.id;});
