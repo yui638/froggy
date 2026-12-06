@@ -1193,6 +1193,7 @@ function loadGame(){
   try{im=lsGet('froggyImgV5')||'';}catch(e){im='';}
   if(im){try{const o=JSON.parse(im);if(o.src!==undefined)S.imageSrc=o.src;if(o.raw!==undefined)S.imageRaw=o.raw;if(o.cut!==undefined)S.imageCut=o.cut;if(o.tr!==undefined)S.frogTransform=o.tr;}catch(e){}}
   if(!Array.isArray(S.companies))S.companies=[];
+  try{S.companies.forEach(function(c){if(!c)return;var tot=Number(c.total)||10000;if(tot===10000&&Number(c.shares)>500)c.shares=Math.max(1,Math.round(Number(c.shares)*0.05));});}catch(e){}
   if(!Array.isArray(S.positions))S.positions=[];
   if(!Array.isArray(S.watch))S.watch=[];
   try{buildMarket();}catch(e){}
@@ -2103,7 +2104,7 @@ function renderMkt(){
       '<div><div class="lbl">浮动盈亏</div><b class="'+(fp>=0?'up':'down')+'">'+(fp>=0?'+':'')+fmt(fp)+'</b></div>'+
       '<div><div class="lbl">已实现收益</div><b class="'+(S.realized>=0?'up':'down')+'">'+(S.realized>=0?'+':'')+fmt(S.realized)+'</b></div></div>';
   }else if(mktView==='mine'){let tot=0,sh=0;S.companies.forEach(c=>{const t=TICK[c.ticker];if(t){tot+=t.price*c.shares;sh++;}});
-    foot='<div class="mkt-foot"><div><div class="lbl">我的公司</div><b>'+sh+' 家</b></div><div><div class="lbl">公司总市值</div><b>🪙 '+fmt(tot)+'</b></div>'+
+    foot='<div class="mkt-foot"><div><div class="lbl">我的公司</div><b>'+sh+' 家</b></div><div><div class="lbl">创始人持股市值</div><b>🪙 '+fmt(tot)+'</b></div>'+
       '<div><div><button class="empty-btn" onclick="mktGo(\'mine-create\')">＋ 创建公司</button></div></div></div>';
   }else foot='<div class="mkt-foot"><div><div class="lbl">可用金币</div><b>🪙 '+fmt(S.coins)+'</b></div><div><div class="lbl">共 '+rows.length+' 个标的</div></div></div>';
   const cTip=mktView==='mine'?'<div class="lb-tip" style="margin:10px 0 0">🌐 上市后其他玩家也能在「全部」里看到你的公司，并买入它的股票</div>':'';
@@ -2205,27 +2206,30 @@ function renderCreate(){const body=document.getElementById('mkt-body');
     '<div class="opt '+(cForm.risk==='low'?'on':'')+'" onclick="pickRisk(\'low\')">低风险</div>'+
     '<div class="opt '+(cForm.risk==='mid'?'on':'')+'" onclick="pickRisk(\'mid\')">中风险</div>'+
     '<div class="opt '+(cForm.risk==='high'?'on':'')+'" onclick="pickRisk(\'high\')">高风险</div></div>'+
-    '<div class="kv" style="margin-top:16px;color:#9aa4ab;font-size:13px"><span>IPO 上市费用</span><b style="color:#c9a6ff">🪙 5,000</b></div>'+
-    '<div class="kv" style="margin-top:6px;color:#9aa4ab;font-size:13px"><span>我的可用金币</span><b style="color:'+(S.coins<5000?'#e0504a':'#7ed957')+'">🪙 '+fmtI(S.coins)+'</b></div>'+
-    '<div style="color:#7f8990;font-size:12px;margin-top:8px;line-height:1.6">上市后可经营（打广告拉抬股价）与减持套现。公司市值计入身价，助你冲榜！</div>'+
+    '<div class="kv" style="margin-top:16px;color:#9aa4ab;font-size:13px"><span>IPO 上市费用</span><b style="color:#c9a6ff">🪙 20,000</b></div>'+
+    '<div class="kv" style="margin-top:6px;color:#9aa4ab;font-size:13px"><span>我的可用金币</span><b style="color:'+(S.coins<20000?'#e0504a':'#7ed957')+'">🪙 '+fmtI(S.coins)+'</b></div>'+
+    '<div style="color:#7f8990;font-size:12px;margin-top:8px;line-height:1.6">上市后创始人持有 5% 股份（共 1 万股），按当前股价计入身价；打广告可拉抬股价，但效果会递减。</div>'+
     '<button class="ipo-btn" onclick="createCompany()">🚀 敲钟上市</button></div>';
 }
 function pickSec(s){Sfx.play('tap');cForm.sector=s;renderCreate();}
 function pickRisk(r){Sfx.play('tap');cForm.risk=r;renderCreate();}
 function createCompany(){const name=(document.getElementById('c-name').value||'').trim();
-  if(!name){Sfx.play('error');return toast('给公司起个名字吧');}if(S.coins<5000){Sfx.play('error');return toast('IPO 需要 5,000 金币！');}
+  if(!name){Sfx.play('error');return toast('给公司起个名字吧');}if(S.coins<20000){Sfx.play('error');return toast('IPO 需要 20,000 金币！');}
   let code='8'+String(1000+coHash(lb.dev||'x')%9000)+String(S.companies.length+1).padStart(2,'0');
   let cguard=0;while(TICK[code]&&cguard++<50){code='8'+String(1000+Math.floor(Math.random()*9000))+String(S.companies.length+1).padStart(2,'0');}
-  S.coins-=5000;S.totalSpent+=5000;const shares=10000;const price=100;const vol=RISK[cForm.risk].vol;
-  S.companies.push({ticker:code,name,sector:cForm.sector,risk:cForm.risk,vol,shares,total:shares,price});
+  S.coins-=20000;S.totalSpent+=20000;const shares=500;const total=10000;const price=100;const vol=RISK[cForm.risk].vol;
+  S.companies.push({ticker:code,name,sector:cForm.sector,risk:cForm.risk,vol,shares,total:total,price,ads:0});
   TICK[code]={code,name,sector:cForm.sector,risk:cForm.risk,vol,price,prev:price,base:100,own:true};
   saveGame();updateUI();Sfx.play('ipo');toast('🎉 '+name+' 上市成功！');mktView='mine';mktCurCode=null;renderMkt();try{lbPublishCo(true);}catch(e){}}
-function advertise(code){const c=S.companies.find(x=>x.ticker===code);if(!c)return;if(S.coins<500){Sfx.play('error');return toast('打广告需 500 金币');}
-  S.coins-=500;S.totalSpent+=500;S.adCount=(S.adCount||0)+1;Sfx.play('ad');const t=TICK[code];const boost=Math.random()<0.7?1.03+Math.random()*0.09:0.97;
-  t.prev=t.price;t.price=Math.max(1,t.price*boost);c.price=t.price;
-  S.happy=Math.min(100,S.happy+3);addExp(6);saveGame();updateUI();mktView='mine';mktCurCode=null;renderMkt();toast('📢 广告效果：'+(boost>=1?'股价拉升！':'市场遇冷…'));try{lbPublishCo(true);}catch(e){}}
+function advertise(code){const c=S.companies.find(x=>x.ticker===code);if(!c)return;const t=TICK[code];if(!t)return;if(S.coins<800){Sfx.play('error');return toast('打广告需 800 金币');}
+  S.coins-=800;S.totalSpent+=800;S.adCount=(S.adCount||0)+1;c.ads=(c.ads||0)+1;Sfx.play('ad');
+  const cap=(t.base||100)*3.5;const eff=1/(1+(c.ads-1)*0.35);
+  const boost=Math.random()<0.65?(1+(0.005+Math.random()*0.015)*eff):(1-0.005*eff);
+  let np=Math.max(1,t.price*boost);if(np>cap)np=cap;
+  t.prev=t.price;t.price=np;c.price=np;
+  S.happy=Math.min(100,S.happy+3);addExp(6);saveGame();updateUI();mktView='mine';mktCurCode=null;renderMkt();toast('📢 广告效果：'+(np>t.prev?'股价拉升！':'市场遇冷…'));try{lbPublishCo(true);}catch(e){}}
 function reduceShares(code){const c=S.companies.find(x=>x.ticker===code);if(!c||!c.shares)return toast('没有可减持的股份');
-  const t=TICK[code];const n=Math.min(1000,c.shares);const cash=n*t.price;c.shares-=n;t.price=Math.max(1,t.price*0.99);
+  const t=TICK[code];const n=Math.min(250,c.shares);const cash=n*t.price;c.shares-=n;t.price=Math.max(1,t.price*0.99);
   S.coins+=cash;S.totalEarned+=cash;saveGame();updateUI();Sfx.play('coin');mktView='mine';mktCurCode=null;renderMkt();toast('减持 '+n+' 股，套现 '+fmt(cash));try{lbPublishCo(true);}catch(e){}}
 
 function boardHTML(){const nw=netWorth();const list=npcNet(Date.now());list.push({name:'🐸 你（'+S.name+'）',w:nw,me:true});
@@ -2745,7 +2749,7 @@ function recordData(){
     frog:[['等级','Lv.'+S.level],['成长值',Math.floor(S.exp)+' / '+expNeed()],['饱食度',Math.floor(S.hunger)+'%'],['清洁度',Math.floor(S.clean)+'%'],['心情值',Math.floor(S.happy)+'%'],['游玩时长',playTime()],['总登录次数',(S.loginCount||0)+' 次']],
     wealth:[['当前金币',fmtI(S.coins)],['身价净值',fmt(netWorth())],['累计赚取',fmt(S.totalEarned||0)],['累计花费',fmt(S.totalSpent||0)],['打工次数',(S.workCount||0)+' 次'],['捉虫总收入',fmt(S.bugIncome||0)]],
     inv:[['持仓数',S.positions.length+' 个'],['持仓市值',fmt(marketValue())],['浮动盈亏',(fp>=0?'+':'')+fmt(fp),fp],['已实现收益',(rv>=0?'+':'')+fmt(rv),rv],['爆仓次数',(S.liquidationCount||0)+' 次'],['最高单笔盈利',(bp>0?'+':'')+fmt(bp),bp],['当前自选数',S.watch.length+' 个']],
-    comp:c?[['公司名称',c.name],['股票代码',c.ticker],['公司总市值',fmt(companyValue())],['行业 / 风险',c.sector+' · '+RISK[c.risk].lab],['广告投入次数',(S.adCount||0)+' 次']]:[['公司名称','暂无'],['提示','去蛙股交易所创立公司']]
+    comp:c?[['公司名称',c.name],['股票代码',c.ticker],['创始人持股市值',fmt(companyValue())],['行业 / 风险',c.sector+' · '+RISK[c.risk].lab],['广告投入次数',(S.adCount||0)+' 次']]:[['公司名称','暂无'],['提示','去蛙股交易所创立公司']]
   };
 }
 function renderRecord(){
