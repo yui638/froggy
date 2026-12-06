@@ -2312,11 +2312,20 @@ function toySubmit(force){
   if(!force&&now-(TOY.sub||0)<60000)return;
   if(TOY.busy){TOY.pending=true;return;}
   TOY.busy=true;TOY.sub=now;
-  TOY.sdk.submitScore({board:1,score:toyScore()}).then(function(r){
-    TOY.busy=false;
-    if(r&&typeof r.score==='number'&&TOY.my)TOY.my.score=r.score;
-    if(TOY.pending){TOY.pending=false;setTimeout(function(){toySubmit(true);},1500);}
-  }).catch(function(){TOY.busy=false;});
+  var sc=toyScore();
+  var best=(TOY.my&&typeof TOY.my.score==='number')?Number(TOY.my.score):0;
+  /* 平台成绩只增不减：榜上分数比当前身价高（例如公司削弱后缩水）时，先清掉自己的旧成绩再重新提交，保证榜单=当前身价 */
+  var demote=!!(best>sc+1&&TOY.sdk.clearScore&&now-(TOY.demote||0)>180000);
+  function submitNow(score){
+    TOY.sdk.submitScore({board:1,score:score}).then(function(r){
+      TOY.busy=false;
+      if(TOY.my){TOY.my.ranked=true;TOY.my.score=(r&&typeof r.score==='number')?r.score:score;}
+      if(TOY.pending){TOY.pending=false;setTimeout(function(){toySubmit(true);},1500);}
+    }).catch(function(){TOY.busy=false;});
+  }
+  if(!demote)return submitNow(sc);
+  TOY.demote=now;
+  TOY.sdk.clearScore({boards:[1]}).then(function(){submitNow(sc);}).catch(function(){submitNow(sc);});
 }
 function toyLbRefresh(){
   if(!TOY.rankOk||!TOY.sdk)return Promise.resolve();
@@ -2326,6 +2335,8 @@ function toyLbRefresh(){
   ]).then(function(r){
     var list=r[0],mine=r[1];
     if(mine&&typeof mine.ranked!=='undefined')TOY.my=mine;
+    /* 第一次拿到平台成绩后如果发现旧纪录比当前身价高，立刻安排一次降分同步 */
+    if(TOY.my&&typeof TOY.my.score==='number'&&TOY.my.score>toyScore()+1&&Date.now()-(TOY.demote||0)>180000)setTimeout(function(){try{toySubmit(true);}catch(e){}},1200);
     if(Array.isArray(list)){
       TOY.remote=list.filter(function(x){return x&&typeof x.score==='number';}).map(function(x){
         return {id:'t'+x.rank,name:String(x.nickname||'无名小蛙').slice(0,16),w:Number(x.score)||0,lv:0,rank:Number(x.rank)||0,avatar:x.avatar||'',me:!!(TOY.my&&TOY.my.ranked&&TOY.my.rank===x.rank)};
@@ -2347,7 +2358,7 @@ function renderBoardToy(box){
   var rankTxt=mine.ranked?('B站第 '+mine.rank+' 名'):'暂未上榜';
   var h='<div class="lb-hero"><div class="lb-lbl">💎 我的身价净值</div><div class="lb-nw">🪙 '+fmt(netWorth())+'</div>'+
     '<div class="lb-sub">'+esc(toyNick())+' · Lv.'+S.level+' · '+rankTxt+' / 榜上 '+players.length+' 位</div></div>';
-  h+='<div class="lb-status on">🏆 已连接 B站 Toy 排行榜 · 按身价历史最高分排名</div>';
+  h+='<div class="lb-status on">🏆 已连接 B站 Toy 排行榜 · 按当前身价排名</div>';
   h+='<div class="lb-sec">🌐 玩家身价榜</div>';
   if(players.length<=1)h+='<div class="lb-empty">还没有别的玩家上榜 —— 分享给朋友一起冲榜！</div>';
   players.slice(0,50).forEach(function(x,i){
@@ -2363,7 +2374,7 @@ function renderBoardToy(box){
     var medal=i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1);
     h+='<div class="rank-row"><div class="rank-no"><span class="medal">'+medal+'</span></div><div class="rank-name">'+esc(x.name)+'</div><div class="rank-w">🪙 '+fmtI(x.w)+'</div></div>';
   });
-  h+='<div class="lb-tip">身价 = 金币 + 持仓净值 + 公司市值。排行榜由 B站 Toy 平台提供，记录每位玩家的历史最高身价；超过 1677 万按上限计。</div>';
+  h+='<div class="lb-tip">身价 = 金币 + 持仓净值 + 公司市值。排行榜按当前身价排名，超过 1677 万按上限计。</div>';
   box.innerHTML=h;
 }
 function toyCloudSave(force){
@@ -2428,8 +2439,14 @@ function lbMerge(items){
     const av=String(o.av||'').replace(/["'<>\s]/g,'').slice(0,300);
     const cur=lb.list.find(function(x){return x.id===o.id;});
     if(!cur){lb.list.push({id:o.id,b:b,n:n,v:v,lv:lv,c:Number(o.c)||0,t:Number(o.t)||Date.now(),av:av});changed=true;}
-    else if(v>cur.v+0.5||n!==cur.n||b!==Number(cur.b||0)||(av&&av!==cur.av)){
-      if(v>cur.v)cur.v=v;cur.n=n;cur.lv=lv;if(b)cur.b=1;if(av)cur.av=av;changed=true;
+    else{
+      var newer=ot>(Number(cur.t||0)||0)+60000;
+      if(newer||v>cur.v+0.5||n!==cur.n||b!==Number(cur.b||0)||(av&&av!==cur.av)){
+        if(newer||v>cur.v)cur.v=v;
+        cur.n=n;cur.lv=lv;if(b)cur.b=1;if(av)cur.av=av;
+        if(newer)cur.t=ot;
+        changed=true;
+      }
     }
   });
   if(changed){const cut=Date.now()-7*86400000;lb.list=lb.list.filter(function(x){return !x.t||x.t>cut;});lb.list.sort(function(a,b){return b.v-a.v;});lb.list=lb.list.slice(0,200);lbCacheSave();}
@@ -2522,7 +2539,7 @@ function lbEntries(){
   });
   var me=null;out.forEach(function(x){if(x.me)me=x;});
   if(!me){out.push({id:lbUid(),name:meName,w:nw,lv:S.level,avatar:TOY.rankOk?String(toyAvatar()||''):'',rank:0,src:TOY.rankOk?'bili':'me',me:true});}
-  else {me.w=Math.max(me.w,nw);me.lv=S.level||me.lv;}
+  else {me.w=nw;me.lv=S.level||me.lv;}
   out.sort(function(a,b){return b.w-a.w;});
   return out;
 }
@@ -2566,7 +2583,7 @@ function lbPoll(){
   if(TOY.rankOk){try{toyLbRefresh();}catch(e){}}
   lbPollNet();
 }
-function lbPlayerRank(){var nw=netWorth(),r=1;lbEntries().forEach(function(x){if(!x.me&&x.w>nw+0.001)r++;});return r;}
+function lbPlayerRank(){var rows=lbEntries();for(var i=0;i<rows.length;i++){if(rows[i].me)return i+1;}return rows.length+1;}
 function lbTotal(){return Math.max(1,lbEntries().length);}
 function lbRankOf(){return lbPlayerRank();}
 function updateLbUI(){
@@ -2593,7 +2610,7 @@ function renderBoard(){
   var mine=TOY.rankOk?(TOY.my||{}):null;
   var rankTxt=(mine&&mine.ranked)?(" · B站第 "+mine.rank+" 名"):"";
   var h="<div class=\"lb-hero\"><div class=\"lb-lbl\">💎 我的身价净值</div><div class=\"lb-nw\">🪙 "+fmt(netWorth())+"</div>"+
-    "<div class=\"lb-sub\">"+esc(S.name)+" · Lv."+S.level+" · 联动榜第 "+myR+" 名 / 共 "+players.length+" 位玩家"+rankTxt+"</div></div>";
+    "<div class=\"lb-sub\">"+esc(S.name)+" · Lv."+S.level+" · 联动榜第 "+myR+" 名 / 共 "+players.length+" 位玩家"+rankTxt+"</div>"+(TOY.rankOk&&TOY.my&&typeof TOY.my.score==='number'&&TOY.my.score>netWorth()+1?"<div class=\"lb-sub\" style=\"color:#c98a1b\">⏳ 榜上旧记录 "+fmtI(TOY.my.score)+" 待同步（一般 1 分钟内自动更新）</div>":"")+"</div>";
   var st;
   if(TOY.rankOk)st="🏆 B站榜 + 联机榜已联动 · 收录 "+players.length+" 位玩家";
   else if(lb.ok)st="🌐 已连接联机榜 · 最近 12 小时活跃 "+players.length+" 位";
@@ -2614,7 +2631,7 @@ function renderBoard(){
     var medal=i===0?"🥇":i===1?"🥈":i===2?"🥉":(i+1);
     h+="<div class=\"rank-row\"><div class=\"rank-no\"><span class=\"medal\">"+medal+"</span></div><div class=\"rank-name\">"+esc(x.name)+"</div><div class=\"rank-w\">🪙 "+fmtI(x.w)+"</div></div>";
   });
-  h+="<div class=\"lb-tip\">身价 = 金币 + 持仓净值 + 公司市值。B站 Toy 与公网版本共用同一份联机榜：两边成绩、公司都会互相出现。</div>";
+  h+="<div class=\"lb-tip\">身价 = 金币 + 持仓净值 + 公司市值。榜单按<b>当前身价</b>排名：身价变低时成绩也会同步更新（B站 平台只增不减，游戏会自动先清除旧记录再重新上报）。B站 Toy 与公网版本共用同一份联机榜。</div>";
   box.innerHTML=h;
 }
 /* ===== B站三连解锁（仅 B站 环境生效） ===== */
