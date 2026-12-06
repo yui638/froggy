@@ -361,6 +361,43 @@ h1{color:var(--title);letter-spacing:1px}
   .mkt-foot{padding:8px 14px}
   .mkt-foot b{font-size:14px}
   #kline{height:min(210px,34vh)}
+  /* 横屏详情：铺满可视区、K 线自适应高度，整块不滚动 */
+  .mkt-body.detail{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:8px 12px}
+  .mkt-body.detail .detail-head{flex:0 0 auto;margin-bottom:6px;gap:10px}
+  .mkt-body.detail .back{font-size:22px;padding:2px 6px}
+  .mkt-body.detail .d-name{font-size:17px}
+  .mkt-body.detail .d-sub{font-size:11px;margin-top:2px}
+  .mkt-body.detail .d-price{font-size:18px}
+  .mkt-body.detail .d-chg{padding:4px 12px;font-size:12px;margin-top:2px}
+  .mkt-body.detail .detail-grid{flex:1 1 auto;min-height:0;gap:12px;align-items:stretch}
+  .mkt-body.detail .chart-col{display:flex;flex-direction:column;min-height:0;flex:1 1 auto}
+  .mkt-body.detail .periods{flex:0 0 auto;margin-bottom:6px}
+  .mkt-body.detail .period{padding:6px 0;font-size:12px}
+  .mkt-body.detail .chart-meta{flex:0 0 auto;margin-bottom:4px;font-size:12px}
+  .mkt-body.detail #kline{flex:1 1 auto;height:auto;min-height:70px;width:100%}
+  .mkt-body.detail .chart-foot{flex:0 0 auto;margin-top:4px;font-size:11px}
+  .mkt-body.detail .pos-col{flex:0 1 320px;min-width:250px;max-width:46%;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:8px 10px}
+  .mkt-body.detail .pos-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  .mkt-body.detail .pos-col h4{margin:0 0 6px;padding-bottom:6px;font-size:13px}
+  .mkt-body.detail .pos-empty{padding:14px 0}
+  .mkt-body.detail .kv{margin:4px 0;font-size:12px}
+  .mkt-body.detail .trade{margin-top:8px;padding-top:8px}
+  .mkt-body.detail .trade-row{margin-bottom:5px;font-size:12px}
+  .mkt-body.detail .buy-btn,.mkt-body.detail .sell-btn{padding:9px;font-size:13px;margin-top:6px}
+  .mkt-body.detail .d-price-wrap > div:first-child{display:none}
+  .mkt-body.detail .mkt-foot{font-size:11.5px}
+  .mkt-body.detail .mkt-foot > div{display:flex;align-items:baseline;gap:6px}
+  .mkt-body.detail .mkt-foot .lbl{display:block;margin:0;font-size:11px}
+  .mkt-body.detail .pos-empty{padding:8px 0}
+  .mkt-body.detail .trade{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;align-items:stretch}
+  .mkt-body.detail .trade > .trade-row:nth-child(1){grid-area:1/1;margin:0}
+  .mkt-body.detail .trade > .trade-row:nth-child(2){display:none}
+  .mkt-body.detail .trade > .trade-row:nth-child(3){grid-area:1/2;margin:0;display:flex;gap:4px}
+  .mkt-body.detail .trade > .trade-row:nth-child(3) .lev{flex:1;padding:5px 0;font-size:12px}
+  .mkt-body.detail .trade .kv{grid-column:auto;margin:0;font-size:11.5px;display:flex;flex-direction:column;gap:2px}
+  .mkt-body.detail .trade .lev-warn{grid-column:1/-1;margin:0}
+  .mkt-body.detail .trade .buy-btn{grid-area:4/1;margin:0;padding:8px;font-size:12.5px}
+  .mkt-body.detail .trade .sell-btn{grid-area:4/2;margin:0;padding:8px;font-size:12.5px}
   .panel{width:min(760px,96vw);max-height:96vh}
   #set .panel-body{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;align-items:start;padding-bottom:10px}
   #editor .ed-win{width:min(840px,97vw)}
@@ -1448,6 +1485,7 @@ function allTickers(){return Object.values(TICK);}
 
 function renderMkt(){
   const body=document.getElementById('mkt-body');
+  body.classList.toggle('detail',!!mktCurCode);
   if(mktCurCode){body.innerHTML=detailHTML();afterDetail();return;}
   if(mktView==='board'){body.innerHTML=boardHTML();return;}
   if(mktView==='mine-create'){renderCreate();return;}
@@ -1486,7 +1524,7 @@ function tabBtn(v,lab){const on=mktView===v?'on':'';return '<div class="tab '+on
 function mktGo(v){if(v==='mine-create'){renderCreate();return;}mktCurCode=null;mktView=v;renderMkt();}
 function toggleWatch(c){const i=S.watch.indexOf(c);if(i>=0)S.watch.splice(i,1);else S.watch.push(c);saveGame();renderMkt();}
 
-function openDetail(code){mktCurCode=code;mktPeriod='1d';renderMkt();}
+function openDetail(code){if(!code||!TICK[code])return;mktCurCode=code;mktPeriod='1d';renderMkt();}
 function detailHTML(){
   const t=TICK[mktCurCode];const rc=(t.price/t.prev-1)*100;
   const pos=S.positions.filter(p=>p.ticker===mktCurCode);
@@ -1510,7 +1548,7 @@ function detailHTML(){
       '<div class="chart-meta">'+PERIOD[mktPeriod].lab+'涨跌幅 <b class="'+(pctv>=0?'up':'down')+'">'+(pctv>=0?'+':'')+pctv.toFixed(2)+'%</b> · 现价</div>'+
       '<canvas id="kline" width="440" height="210"></canvas>'+
       '<div class="chart-foot"><span>'+PERIOD[mktPeriod].lab+' · 每根 '+PERIOD[mktPeriod].step+'</span></div></div>'+
-      '<div class="pos-col"><h4>我的持仓</h4>'+posHtml+(t.foreign?'<div class="lb-status on" style="margin:6px 0">🌐 玩家「'+esc(t.owner)+'」创办的公司，可直接买入它的股票</div>':'')+tradeBox(t)+'</div></div>'+
+      '<div class="pos-col"><h4>我的持仓</h4><div class="pos-scroll">'+posHtml+(t.foreign?'<div class="lb-status on" style="margin:6px 0">🌐 玩家「'+esc(t.owner)+'」创办的公司，可直接买入它的股票</div>':'')+'</div>'+tradeBox(t)+'</div></div>'+
     '<div class="mkt-foot"><div><div class="lbl">可用金币</div><b>🪙 '+fmt(S.coins)+'</b></div><div><div class="lbl">身价</div><b>🪙 '+fmt(netWorth())+'</b></div></div>';
 }
 function perBtn(k){return '<div class="period '+(mktPeriod===k?'on':'')+'" onclick="setPeriod(\''+k+'\')">'+PERIOD[k].lab+'</div>';}
@@ -1525,7 +1563,25 @@ function tradeBox(t){
     '<button class="buy-btn" onclick="buyAt(\''+t.code+'\')">买入做多</button>'+
     '<button class="sell-btn" onclick="sellByCode(\''+t.code+'\')">卖出/减仓</button></div>';
 }
-function afterDetail(){const t=TICK[mktCurCode];const cd=genCandles(mktCurCode,mktPeriod,t.price,t.vol);const cv=document.getElementById('kline');if(cv)drawKline(cv,cd,t.price);updateTradeCalc();const q=document.getElementById('buy-qty');if(q){q.addEventListener('input',updateTradeCalc);q.addEventListener('input',function(){Sfx.play('tick');});}}
+let klineRedraw=null;
+function afterDetail(){
+  const cv=document.getElementById('kline');
+  klineRedraw=function(){
+    const t=TICK[mktCurCode];if(!cv||!cv.isConnected||!t)return;
+    const cd=genCandles(mktCurCode,mktPeriod,t.price,t.vol);
+    const w=Math.max(160,Math.round(cv.clientWidth||440));
+    const h=Math.max(70,Math.round(cv.clientHeight||210));
+    if(cv.width!==w)cv.width=w;
+    if(cv.height!==h)cv.height=h;
+    drawKline(cv,cd,t.price);
+  };
+  klineRedraw();
+  updateTradeCalc();
+  const q=document.getElementById('buy-qty');
+  if(q){q.addEventListener('input',updateTradeCalc);q.addEventListener('input',function(){Sfx.play('tick');});}
+}
+window.addEventListener('resize',function(){if(klineRedraw)setTimeout(function(){klineRedraw();},120);});
+window.addEventListener('orientationchange',function(){if(klineRedraw)setTimeout(function(){klineRedraw();},260);});
 function setLev(l){tradeLev=l;renderMkt();}
 function updateTradeCalc(){const t=TICK[mktCurCode];if(!t)return;const q=Math.max(1,parseInt((document.getElementById('buy-qty')||{}).value||'1'));
   const notional=q*t.price;const margin=notional/tradeLev;
@@ -1787,7 +1843,10 @@ function marketTick(){
   checkLiquidation();
   updateUI();
   if(document.getElementById('mkt').style.display==='flex'&&!mktCurCode&&(mktView==='hold'||mktView==='all'||mktView==='watch'))renderMkt();
-  else if(mktCurCode){const cv=document.getElementById('kline');if(cv){const t=TICK[mktCurCode];drawKline(cv,genCandles(mktCurCode,mktPeriod,t.price,t.vol),t.price);}}
+  else if(mktCurCode){const cv=document.getElementById('kline');const t=TICK[mktCurCode];
+    if(cv)klineRedraw&&klineRedraw();
+    const dp=document.querySelector('#mkt-body .d-price');if(dp)dp.textContent=t.price.toFixed(2)+' 🪙';
+    const dc=document.querySelector('#mkt-body .d-chg');if(dc){const rc=(t.price/t.prev-1)*100;dc.className='d-chg '+(rc<0?'dn':'');dc.textContent=(rc>=0?'+':'')+rc.toFixed(2)+'%';}}
   saveGame();
 }
 
