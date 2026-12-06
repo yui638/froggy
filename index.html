@@ -141,6 +141,7 @@ tr.row:hover{background:#2a2f34}
 #kline{width:100%;height:210px;background:#1b2a24;border:1px solid #2c3237;display:block;border-radius:3px}
 .chart-foot{font-size:12px;color:#8b959c;margin-top:6px;display:flex;justify-content:space-between}
 .pos-col{flex:1;background:#262b30;border-radius:5px;padding:12px}
+.pos-card{background:#2f353a;border-radius:8px;padding:10px;margin-bottom:8px;font-size:12px}
 .pos-col h4{margin:0 0 10px;color:#c9ced3;font-size:14px;border-bottom:1px solid #3a4148;padding-bottom:8px}
 .pos-empty{color:#7f8990;text-align:center;padding:30px 0;font-size:13px}
 .kv{display:flex;justify-content:space-between;font-size:13px;margin:7px 0;color:#c9ced3}
@@ -464,6 +465,7 @@ h1{color:var(--title);letter-spacing:1px}
 :root:not([data-theme="dark"]) .chart-foot{color:#7b8794}
 :root:not([data-theme="dark"]) .pos-col{background:#f4f7fa}
 :root:not([data-theme="dark"]) .pos-col h4{color:#4a5560;border-bottom-color:#e3e9ef}
+:root:not([data-theme="dark"]) .pos-card{background:#eef3f8;color:#33414d}
 :root:not([data-theme="dark"]) .pos-empty{color:#93a1ae}
 :root:not([data-theme="dark"]) .kv{color:#4a5560}
 :root:not([data-theme="dark"]) .trade{border-top-color:#e3e9ef}
@@ -1491,7 +1493,7 @@ function detailHTML(){
   let posHtml;
   if(!pos.length)posHtml='<div class="pos-empty">还没有持仓</div>';
   else{posHtml='';pos.forEach(p=>{const pnl=posPnl(p);const liq=p.entry*(1-1/p.lev);
-    posHtml+='<div style="background:#2f353a;border-radius:5px;padding:10px;margin-bottom:8px;font-size:12px">'+
+    posHtml+='<div class="pos-card">'+
       '<div class="kv"><span>持有份额</span><b>'+p.shares+'</b></div>'+
       '<div class="kv"><span>现价 / 成本</span><b>'+t.price.toFixed(2)+' / '+p.entry.toFixed(2)+'</b></div>'+
       '<div class="kv"><span>杠杆</span><b class="up">'+p.lev+'x</b></div>'+
@@ -1673,7 +1675,8 @@ function lbPublishCo(force){
 function lbMine(){return {id:lb.dev,n:String(S.name||'小蛙').slice(0,10),v:Math.round(netWorth()*100)/100,lv:S.level,c:(S.companies||[]).length,t:Date.now()};}
 function lbEntries(){
   const nw=netWorth(), meName=String(S.name||'小蛙');
-  const rows=lb.list.filter(function(x){return x.id!==lb.dev;}).map(function(x){return {id:x.id,name:x.n,w:x.v,lv:x.lv,me:false};});
+  /* 过滤掉「刚装上、一分钱没赚」的条目，避免测试/新装设备刷出一堆同名 1,000 */
+  const rows=lb.list.filter(function(x){return x.id!==lb.dev&&!(Number(x.v)<=1000.5&&Number(x.lv||1)<=1&&!Number(x.c||0));}).map(function(x){return {id:x.id,name:x.n,w:x.v,lv:x.lv,me:false};});
   rows.push({id:lb.dev,name:meName,w:nw,lv:S.level,me:true});
   /* 同名合并：只显示一条（取最高身价），避免同一部手机多次重装/换存档后刷出一堆同名条目 */
   const map={}, out=[];
