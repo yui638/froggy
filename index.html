@@ -1260,15 +1260,17 @@ function histF(t,i){
   const sd=(t.seed!==undefined?t.seed:hashStr(t.code))>>>0;
   const ph=function(k){return ((sd>>>(k*7))%997)/997*TAU;};
   const A=HIST_AMP[t.risk]||0.09;
-  /* 多尺度趋势叠加：一段行情里能看到 2~3 波涨跌，而不是一根直线冲上云端或跌成悬崖 */
-  let f=A*(0.80*Math.sin(TAU*i/2016+ph(0))
-        +0.42*Math.sin(TAU*i/672+ph(1))
-        +0.26*Math.sin(TAU*i/288+ph(2))
-        +0.17*Math.sin(TAU*i/120+ph(3))
-        +0.11*Math.sin(TAU*i/48+ph(4))
-        +0.06*Math.sin(TAU*i/16+ph(5)));
-  f+=A*(0.50*(hnoise(sd+7,i/24)-0.5)+0.30*(hnoise(sd+13,i/96)-0.5));
-  f+=A*(0.025*(hnoise(sd+31,i*4)-0.5));
+  /* 多尺度趋势：周期越短振幅越小（约 1/f 衰减），避免 7 天图上一根 2 小时的蜡烛来回抖
+     大波段 2016/672/288 根（约 7 天 / 2.3 天 / 1 天），中频 96/48 根，细碎 16 根只留一点点生气 */
+  let f=A*(1.00*Math.sin(TAU*i/2016+ph(0))
+        +0.55*Math.sin(TAU*i/672+ph(1))
+        +0.28*Math.sin(TAU*i/288+ph(2))
+        +0.12*Math.sin(TAU*i/96+ph(3))
+        +0.05*Math.sin(TAU*i/48+ph(4))
+        +0.02*Math.sin(TAU*i/16+ph(5)));
+  /* 噪声也按尺度铺开：8 小时 / 1 天 / 2.3 天，最细只到 20 分钟且幅度极小 */
+  f+=A*(0.55*(hnoise(sd+7,i/96)-0.5)+0.22*(hnoise(sd+13,i/288)-0.5)+0.08*(hnoise(sd+21,i/672)-0.5));
+  f+=A*(0.012*(hnoise(sd+31,i*4)-0.5));
   const cap=1.05;
   return cap*Math.tanh(f/cap);
 }
