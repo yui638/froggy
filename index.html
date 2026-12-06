@@ -1557,7 +1557,7 @@ function boardHTML(){const nw=netWorth();const list=npcNet(Date.now());list.push
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 const LB_TOPIC='froggy_lb_yui638';
 const LB_URL='https://ntfy.sh/'+LB_TOPIC;
-const LB_MIN_T=1796517543311;/* 只收录此时间之后发布的成绩，屏蔽开发期测试数据 */
+const LB_MIN_T=1796518489262;/* 只收录此时间之后发布的成绩，屏蔽开发期测试数据 */
 let lb={list:[],ok:false,at:0,fail:0,ppush:0,busy:false,pbusy:false,armed:false,started:false,boardOpen:false,dev:''};
 try{lb.dev=lsGet('froggyDev')||'';}catch(e){lb.dev='';}
 if(!lb.dev){lb.dev='u'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);try{lsSet('froggyDev',lb.dev);}catch(e){}}
