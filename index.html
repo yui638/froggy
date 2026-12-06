@@ -81,6 +81,7 @@ button:active{transform:scale(.95)}
 .btn-rank{grid-column:span 2;background:linear-gradient(135deg,#ffb74d,#f57c00)}
 .set-btn.primary{background:linear-gradient(135deg,#4bd6a0,#2f8f5b);color:#fff;border-color:transparent}
 .set-btn.primary:active{transform:scale(.98)}
+#install{position:fixed;inset:0;background:rgba(16,20,25,.62);z-index:80;display:none;align-items:center;justify-content:center;padding:12px}
 .ins-url{word-break:break-all;font-size:12px;line-height:1.6;background:var(--seg-bg);border:1px dashed rgba(128,150,170,.5);border-radius:8px;padding:9px 11px;margin:8px 0;color:var(--text)}
 .ins-steps{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.9;color:var(--panel-dim)}
 .ins-steps li{margin:2px 0}
@@ -1557,7 +1558,7 @@ function boardHTML(){const nw=netWorth();const list=npcNet(Date.now());list.push
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 const LB_TOPIC='froggy_lb_yui638';
 const LB_URL='https://ntfy.sh/'+LB_TOPIC;
-const LB_MIN_T=1796518489262;/* 只收录此时间之后发布的成绩，屏蔽开发期测试数据 */
+const LB_MIN_T=1796518674374;/* 只收录此时间之后发布的成绩，屏蔽开发期测试数据 */
 let lb={list:[],ok:false,at:0,fail:0,ppush:0,busy:false,pbusy:false,armed:false,started:false,boardOpen:false,dev:''};
 try{lb.dev=lsGet('froggyDev')||'';}catch(e){lb.dev='';}
 if(!lb.dev){lb.dev='u'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);try{lsSet('froggyDev',lb.dev);}catch(e){}}
