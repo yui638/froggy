@@ -688,9 +688,10 @@ h1{color:var(--title);letter-spacing:1px}
         <button class="track-opt on" data-track="frog" onclick="pickTrack('frog')">🐸 小跳蛙</button>
         <button class="track-opt" data-track="wine" onclick="pickTrack('wine')">🍻 朋友的酒</button>
         <button class="track-opt" data-track="rain" onclick="pickTrack('rain')">🌧️ 雨爱</button>
-        <button class="track-opt" data-track="custom" id="track-custom" style="display:none" onclick="pickTrack('custom')">📂 我的歌</button>
+        <button class="track-opt" data-track="custom" id="track-custom" onclick="pickTrack('custom')">📂 我的歌</button>
       </div>
       <div class="set-note" id="track-note">当前：小跳蛙</div>
+      <div class="ui-line" style="margin-top:2px"><label>🔉 音乐音量</label><input id="bgm-vol" type="range" min="0" max="100" step="1" value="26" oninput="setBgmVol(this.value)"><output id="bgm-vol-v">26%</output></div>
       <div class="track-row" style="margin-top:6px">
         <button class="track-opt" onclick="pickCustomBgm()">📂 选手机里的歌</button>
         <button class="track-opt" id="custom-clear" style="display:none" onclick="clearCustomBgm()">🗑 删掉我的歌</button>
@@ -899,9 +900,9 @@ function bgmIdbGet(){return bgmIdbOpen().then(function(db){return new Promise(fu
 function bgmIdbDel(){return bgmIdbOpen().then(function(db){return new Promise(function(res){try{var tx=db.transaction('files','readwrite');tx.objectStore('files').delete('custom');tx.oncomplete=function(){res(true);};tx.onerror=function(){res(false);};}catch(e){res(false);}});});}
 function customBgmUI(){
   var b=document.getElementById('track-custom'),c=document.getElementById('custom-clear'),n=document.getElementById('custom-note');
-  if(b)b.style.display=CUSTOM_BGM.ready?'':'none';
+  if(b)b.style.display='';
   if(c)c.style.display=CUSTOM_BGM.ready?'':'none';
-  if(n)n.innerText=CUSTOM_BGM.ready?('🎧 我的歌：'+CUSTOM_BGM.name+'（只存在这台手机里）'):'可以用自己手机里的歌曲当背景音乐（只存在本机，不会上传）';
+  if(n)n.innerText=CUSTOM_BGM.ready?('🎧 我的歌：'+CUSTOM_BGM.name+'（只存在这台手机里）'):'点「📂 我的歌」或「📂 选手机里的歌」，从手机文件夹里挑一首（只存在本机，不会上传）';
 }
 function customBgmLoad(){
   customBgmUI();
@@ -937,7 +938,18 @@ function clearCustomBgm(){
   try{updateBgmBtn();syncSetUI();saveGame();}catch(e){}
   showBubble('🗑 已删除我选的歌');Sfx.play('tap');
 }
-const BGM_VOL=0.26;
+const BGM_VOL_DEF=26;
+let bgmVol=(function(){var raw=lsGet('froggyBgmVol');var v=(raw===''||raw==null)?BGM_VOL_DEF:Number(raw);if(!isFinite(v))v=BGM_VOL_DEF;if(v<0)v=0;if(v>100)v=100;return Math.round(v);})();
+function bgmVolFrac(){return bgmVol/100;}
+function setBgmVol(v){
+  v=Math.round(Number(v)||0);if(v<0)v=0;if(v>100)v=100;bgmVol=v;
+  lsSet('froggyBgmVol',String(v));
+  var a=document.getElementById('bgm');if(a){try{a.volume=bgmVolFrac();}catch(e){}}
+  var o=document.getElementById('bgm-vol-v');if(o)o.innerText=v+'%';
+  var sl=document.getElementById('bgm-vol');if(sl&&String(sl.value)!==String(v))sl.value=String(v);
+  try{S.bgmVol=v;}catch(e){}
+  try{var tn=document.getElementById('track-note');if(tn)tn.innerText='当前：'+trackName(Bgm.track)+(Bgm.on?'（播放中）':'（已关闭）');}catch(e){}
+}
 const Bgm=(function(){
   let el=null;
   let want=lsGet('froggyBgm')!=='0';
@@ -949,7 +961,7 @@ const Bgm=(function(){
     var old=document.getElementById('bgm');
     var a=document.createElement('audio');
     a.id='bgm';a.loop=true;a.preload='auto';
-    try{a.volume=BGM_VOL;}catch(e){}
+    try{a.volume=bgmVolFrac();}catch(e){}
     if(old&&old.parentNode){
       try{old.pause();}catch(e){}
       try{old.removeAttribute('src');old.load();}catch(e){}
@@ -974,11 +986,13 @@ const Bgm=(function(){
     if(!want||document.hidden)return;
     applySrc();
     var a=elRef();if(!a)return;
-    try{a.loop=true;a.volume=BGM_VOL;var p=a.play();if(p&&p.catch)p.catch(function(){});}catch(e){}
+    try{a.loop=true;a.volume=bgmVolFrac();var p=a.play();if(p&&p.catch)p.catch(function(){});}catch(e){}
   }
   function stop(){var a=document.getElementById('bgm');if(a){try{a.pause();}catch(e){}}}
   return{
     get on(){return want;},
+    get vol(){return bgmVol;},
+    setVol(v){setBgmVol(v);},
     get track(){return track;},
     setTrack(id){
       if(!bgmKnown(id))return track;
@@ -1064,7 +1078,7 @@ function syncSetUI(){
   const dark=document.documentElement.getAttribute('data-theme')==='dark';
   const l=document.getElementById('set-theme-light'),d=document.getElementById('set-theme-dark');
   if(l)l.classList.toggle('on',!dark);if(d)d.classList.toggle('on',dark);
-  try{var tops=document.querySelectorAll('.track-opt');for(var i=0;i<tops.length;i++)tops[i].classList.toggle('on',tops[i].getAttribute('data-track')===Bgm.track);var tn=document.getElementById('track-note');if(tn)tn.innerText='当前：'+trackName(Bgm.track)+(Bgm.on?'（播放中）':'（已关闭）');try{customBgmUI();}catch(e){}}catch(e){}
+  try{var tops=document.querySelectorAll('.track-opt');for(var i=0;i<tops.length;i++)tops[i].classList.toggle('on',tops[i].getAttribute('data-track')===Bgm.track);var tn=document.getElementById('track-note');if(tn)tn.innerText='当前：'+trackName(Bgm.track)+(Bgm.on?'（播放中）':'（已关闭）');var bv=document.getElementById('bgm-vol');if(bv)bv.value=String(bgmVol);var bvv=document.getElementById('bgm-vol-v');if(bvv)bvv.innerText=bgmVol+'%';try{customBgmUI();}catch(e){}}catch(e){}
   const bg=document.getElementById('set-bgm'),sf=document.getElementById('set-sfx');
   if(bg)bg.classList.toggle('on',Bgm.on);if(sf)sf.classList.toggle('on',Sfx.on);
 }
