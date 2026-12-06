@@ -466,7 +466,7 @@ h1{color:var(--title);letter-spacing:1px}
 .wk-top b{color:var(--primary);font-size:17px;margin-left:2px}
 .wk-bar-wrap{height:8px;background:var(--seg-bg);border-radius:6px;overflow:hidden;margin-bottom:12px}
 .wk-bar{height:100%;width:100%;background:linear-gradient(90deg,#4caf50,#8bc34a);transition:width .05s linear}
-.wk-tap{position:relative;height:min(250px,40vh);border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+.wk-tap{position:relative;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;height:min(250px,40vh);border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;
   gap:8px;cursor:pointer;touch-action:none;overflow:hidden;color:#2e7d32;
   background:radial-gradient(circle at 50% 35%,rgba(76,175,80,.20),rgba(76,175,80,.05));border:2px dashed rgba(76,175,80,.45);
   transition:transform .05s,background .1s}
@@ -657,7 +657,7 @@ h1{color:var(--title);letter-spacing:1px}
   <div class="wk-body">
     <div class="wk-top"><span>剩余 <b id="wk-time">10.0</b>s</span><span>点击 <b id="wk-taps">0</b> 次</span><span>预计 <b id="wk-coins">0</b> 金币</span></div>
     <div class="wk-bar-wrap"><div class="wk-bar" id="wk-bar"></div></div>
-    <div class="wk-tap" id="wk-tap" onpointerdown="tapWork(event)">
+    <div class="wk-tap" id="wk-tap">
       <div class="wk-tap-face">👆</div>
       <div class="wk-tap-txt">使劲点！</div>
       <div style="font-size:12px;opacity:.75">10 秒内点得越多赚得越多</div>
@@ -1094,7 +1094,7 @@ function cloudLoad(base){
   }).catch(function(){});
 }
 function boot(){
-  if(boot.done)return;boot.done=true;try{lbStart();}catch(e){}
+  if(boot.done)return;boot.done=true;try{bindWorkTap();}catch(e){}try{lbStart();}catch(e){}
   let base=0;try{const raw=localStorage.getItem(SAVE_KEY);if(raw)base=Number((JSON.parse(raw)||{}).savedAt||0)||0;}catch(e){}
   loadGame();
   cloudLoad(base).then(function(){
@@ -1163,7 +1163,7 @@ function myRank(){return lbRankOf();}
 const PERIOD={'1h':{n:60,step:'1 分钟',lab:'近1小时',ms:3600e3},'6h':{n:72,step:'5 分钟',lab:'近6小时',ms:6*3600e3},'1d':{n:72,step:'20 分钟',lab:'近1天',ms:86400e3},'7d':{n:84,step:'2 小时',lab:'近7天',ms:7*86400e3}};
 /* ===== 行情引擎：所有周期共用同一条连续价格曲线，保证 1小时/1天/7天互相一致 ===== */
 const HIST_T0=Date.UTC(2024,0,1),HIST_STEP=300000,TAU=Math.PI*2;
-const HIST_AMP={low:0.055,mid:0.10,high:0.18};
+const HIST_AMP={low:0.05,mid:0.088,high:0.15};
 let HNow=0;
 function hnoise(sd,x){
   const i=Math.floor(x),f=x-i,u=f*f*(3-2*f);
@@ -1172,18 +1172,27 @@ function hnoise(sd,x){
 }
 function histF(t,i){
   const sd=(t.seed!==undefined?t.seed:hashStr(t.code))>>>0;
-  const p1=(sd%997)/997*TAU,p2=((sd>>>10)%991)/991*TAU,p3=((sd>>>20)%983)/983*TAU;
+  const ph=function(k){return ((sd>>>(k*7))%997)/997*TAU;};
   const A=HIST_AMP[t.risk]||0.09;
-  let f=A*(1.00*Math.sin(TAU*i/2016+p1)+0.55*Math.sin(TAU*i/576+p2)+0.22*Math.sin(TAU*i/96+p3));
-  f+=A*(1.10*(hnoise(sd+7,i/24)-0.5)+0.60*(hnoise(sd+13,i/96)-0.5));
-  f+=A*(0.05*(hnoise(sd+31,i*5)-0.5));
-  return f;
+  /* 多尺度趋势叠加：一段行情里能看到 2~3 波涨跌，而不是一根直线冲上云端或跌成悬崖 */
+  let f=A*(0.80*Math.sin(TAU*i/2016+ph(0))
+        +0.42*Math.sin(TAU*i/672+ph(1))
+        +0.26*Math.sin(TAU*i/288+ph(2))
+        +0.17*Math.sin(TAU*i/120+ph(3))
+        +0.11*Math.sin(TAU*i/48+ph(4))
+        +0.06*Math.sin(TAU*i/16+ph(5)));
+  f+=A*(0.50*(hnoise(sd+7,i/24)-0.5)+0.30*(hnoise(sd+13,i/96)-0.5));
+  f+=A*(0.025*(hnoise(sd+31,i*4)-0.5));
+  const cap=1.05;
+  return cap*Math.tanh(f/cap);
 }
 function pxAt(t,ts){
   const i=(ts-HIST_T0)/HIST_STEP;
-  const base=(t.base&&isFinite(t.base))?t.base:(t.price||100);
-  if(t.own){const i0=((HNow||Date.now())-HIST_T0)/HIST_STEP;return Math.max(0.3,(t.price||base)*Math.exp(histF(t,i)-histF(t,i0)));}
-  return Math.max(0.3,base*Math.exp(histF(t,i)-histF(t,0)));
+  const i0=((HNow||Date.now())-HIST_T0)/HIST_STEP;
+  const base=(t.base&&isFinite(t.base))?t.base:100;
+  const cur=(t.price&&isFinite(t.price))?t.price:base;
+  /* 统一以当前价为锚：K 线右端永远等于现价，不会多出一根冲上云端或跌成悬崖的蜡烛 */
+  return Math.max(0.3,cur*Math.exp(histF(t,i)-histF(t,i0)));
 }
 function genCandles(code,pk,price){
   const t=TICK[code];if(!t)return [];
@@ -1848,6 +1857,7 @@ function goWork(){
   if(needUnlock()){showUnlock('work');return;}
   if(wkRunning)return showBubble('正在打工中…');
   if(S.hunger<15)return showBubble('太饿了，先喂我~');
+  bindWorkTap();
   wkTaps=0;wkUnit=workUnit();wkRunning=true;wkStart=performance.now();
   document.getElementById('work').style.display='flex';
   document.getElementById('wk-time').innerText='10.0';
@@ -1864,8 +1874,16 @@ function goWork(){
     if(left<=0)endWork();
   },50);
 }
+let wkLastTap=0;
+function bindWorkTap(){
+  const el=document.getElementById('wk-tap');if(!el||el.__tapBound)return;el.__tapBound=1;
+  const h=function(e){tapWork(e);};
+  if(window.PointerEvent){el.addEventListener('pointerdown',h,{passive:false});}
+  else{el.addEventListener('touchstart',function(e){if(e.cancelable)e.preventDefault();h(e);},{passive:false});el.addEventListener('mousedown',h);}
+}
 function tapWork(e){
   if(!wkRunning)return;
+  const __now=performance.now();if(__now-wkLastTap<20)return;wkLastTap=__now;
   if(e){if(e.preventDefault)e.preventDefault();if(e.stopPropagation)e.stopPropagation();}
   wkTaps++;
   document.getElementById('wk-taps').innerText=wkTaps;
@@ -2123,12 +2141,12 @@ function toyInit(){
         if(prof&&prof.nickname){TOY.profile=prof;try{S.name=String(prof.nickname).slice(0,10);}catch(e){}}
         try{if(TOY.rankOk){toyLbRefresh();toySubmit(true);}}catch(e){}
         try{if(TOY.storeOk)toyCloudLoad();}catch(e){}
-        try{unlockLoad();if(TOY.rankOk)unlockCheck(true);}catch(e){}
+        try{unlockLoad();if(TOY.rankOk&&toyInBili())unlockCheck(true);}catch(e){}
         try{if(t.onPageClose&&TOY.storeOk)t.onPageClose(function(){try{toyCloudSave(true);}catch(e){}});}catch(e){}
         try{
           if(TOY.rankOk){
-            setInterval(function(){if(!document.hidden)toyLbRefresh();},30000);
-            setInterval(function(){if(!document.hidden)toySubmit(false);},60000);
+            setInterval(function(){if(!document.hidden)toyLbRefresh();},60000);
+            setInterval(function(){if(!document.hidden)toySubmit(false);},120000);
           }
         }catch(e){}
         try{updateLbUI();}catch(e){}
@@ -2308,7 +2326,8 @@ function lbCoMine(){
 function lbPublishCo(force){
   if(!lb.armed||lb.cbusy)return;
   const now=Date.now();
-  if(!force&&now-(lb.cpush||0)<60000)return;
+  if(!force&&now-(lb.cpush||0)<20*60000)return;
+  if(Number(lb.rateUntil||0)>now)return;
   const list=lbCoMine();if(!list.length)return;
   lb.cbusy=true;lb.cpush=now;
   Promise.all(list.map(function(o){
@@ -2348,12 +2367,14 @@ function lbPublishNet(force){
   if(!lb.armed)return;
   if(lb.busy){lb.pending=true;return;}
   const now=Date.now();
-  if(!force&&now-(lb.ppush||0)<45000)return;
-  if(lb.fail>=3&&now-(lb.at||0)<90000)return;
+  if(Number(lb.rateUntil||0)>now)return;
+  /* ntfy 免费额度：每访客 250 条/天，所以每 8 分钟才发一次，避免刷爆额度后彻底失联 */
+  if(!force&&now-(lb.ppush||0)<8*60000)return;
+  if(lb.fail>=3&&now-(lb.at||0)<120000)return;
   lb.busy=true;lb.ppush=now;
   let body='';try{body=JSON.stringify(lbMine());}catch(e){lb.busy=false;return;}
   fetch(LB_URL,{method:'POST',body:body,cache:'no-store'})
-    .then(function(r){lb.busy=false;if(r.ok){lb.ok=true;lb.fail=0;updateLbUI();try{lbPublishCo(false);}catch(e){}}else{lb.fail++;}lbFlush();})
+    .then(function(r){lb.busy=false;if(r.status===429){lb.rateUntil=Date.now()+20*60000;lb.fail=0;updateLbUI();return;}if(r.ok){lb.ok=true;lb.fail=0;updateLbUI();try{lbPublishCo(false);}catch(e){}}else{lb.fail++;}lbFlush();})
     .catch(function(){lb.busy=false;lb.fail++;lbFlush();});
 }
 function lbPublish(force){
@@ -2365,9 +2386,9 @@ function lbPollNet(){
   if(lb.pbusy)return;
   lb.pbusy=true;
   fetch(LB_URL+'/json?poll=1&since=12h',{cache:'no-store'})
-    .then(function(r){return r.ok?r.text():'';})
+    .then(function(r){if(r.status===429)lb.rateUntil=Date.now()+10*60000;return r.ok?r.text():'';})
     .then(function(txt){
-      lb.pbusy=false;lb.ok=true;lb.at=Date.now();lb.fail=0;
+      lb.pbusy=false;lb.fail=0;lb.ok=true;lb.at=Date.now();
       const items=[],cos=[];
       String(txt||'').split('\n').forEach(function(line){
         if(!line.trim())return;
@@ -2375,7 +2396,7 @@ function lbPollNet(){
       });
       lbMerge(items);lbMergeCo(cos);try{lbSyncCo();}catch(e){}updateLbUI();
     })
-    .catch(function(){lb.pbusy=false;lb.fail++;if(lb.fail>=2)lb.ok=false;updateLbUI();});
+    .catch(function(){lb.pbusy=false;lb.fail++;if(lb.fail>=2)lb.ok=false;lb.rateUntil=Date.now()+5*60000;updateLbUI();});
 }
 function lbPoll(){
   if(TOY.rankOk){try{toyLbRefresh();}catch(e){}}
@@ -2394,8 +2415,8 @@ function lbStart(){
   if(lb.started)return;lb.started=true;lb.armed=true;
   function startNtfy(){
     lbPoll();lbPublish(true);setTimeout(function(){try{lbPublishCo(true);}catch(e){}},3000);
-    setInterval(function(){if(!document.hidden)lbPoll();},25000);
-    setInterval(function(){if(!document.hidden)lbPublish(false);},60000);
+    setInterval(function(){if(!document.hidden)lbPoll();},45000);
+    setInterval(function(){if(!document.hidden)lbPublish(false);},8*60000);
     document.addEventListener('visibilitychange',function(){if(!document.hidden){lbPoll();lbPublish(false);}});
   }
   try{toyLoadSdk();toyInit().then(function(){startNtfy();});}catch(e){startNtfy();}
@@ -2436,7 +2457,19 @@ const UNLOCK_KEY="froggyUnlockV1";
 const UNLOCK={ok:false,at:0,busy:false,follow:false,liked:false,coin:false,fav:false,video:"",msg:"",pending:""};
 function unlockLoad(){try{var o=JSON.parse(lsGet(UNLOCK_KEY)||"null");if(o&&o.ok&&Date.now()-(o.at||0)<3*86400000){UNLOCK.ok=true;UNLOCK.at=o.at||0;}}catch(e){}}
 function unlockPersist(){try{lsSet(UNLOCK_KEY,JSON.stringify({ok:UNLOCK.ok,at:Date.now()}));}catch(e){}}
-function needUnlock(){return !!(TOY.rankOk && !UNLOCK.ok);}
+function toyInBili(){try{var h=String(location.hostname||""),r=String(document.referrer||"");return /(^|\.)bilibili\.com$/i.test(h)||/bilibili\.com/i.test(r);}catch(e){return false;}}
+const OWNER_NAMES=["秦始皇嬴政"];
+const OWNER_IDS=[]; /* 如需按 toyOpenId 放行，把作者的 openId 填进来 */
+function toyIsOwner(){
+  try{
+    var p=(TOY.profile||{}),id=String(p.toyOpenId||"");
+    if(id&&OWNER_IDS.indexOf(id)>=0)return true;
+    var n=String(p.nickname||"").replace(/[^0-9A-Za-z\u4e00-\u9fa5]/g,"");
+    for(var i=0;i<OWNER_NAMES.length;i++){if(n.indexOf(OWNER_NAMES[i])>=0)return true;}
+  }catch(e){}
+  return false;
+}
+function needUnlock(){return !!(TOY.rankOk && toyInBili() && !UNLOCK.ok && !toyIsOwner());}
 function unlockRender(){
   var b=document.getElementById("unlock-body");if(!b)return;
   var y="<span class=\"ok\">✓ 已完成</span>",n="<span class=\"no\">✗ 未完成</span>";
@@ -2465,6 +2498,7 @@ function unlockGoSupport(){
 }
 function unlockCheck(silent){
   if(UNLOCK.busy)return Promise.resolve(UNLOCK.ok);
+  if(toyIsOwner()){UNLOCK.ok=true;UNLOCK.at=Date.now();unlockPersist();return Promise.resolve(true);}
   if(!TOY.rankOk||!TOY.sdk){UNLOCK.ok=true;return Promise.resolve(true);}
   var t=TOY.sdk;UNLOCK.busy=true;
   return Promise.all([
@@ -2537,7 +2571,7 @@ function marketTick(){
   Object.values(TICK).forEach(function(t){
     if(t.foreign)return;
     const fv=pxAt(t,Date.now());
-    const drift=t.own?t.price*0.00002:(fv-t.price)*0.02;
+    const drift=t.own?t.price*0.00002:(t.base&&isFinite(t.base)?(t.base-t.price)*0.0012:(fv-t.price)*0.02);
     const nz=t.price*(0.00022+(t.vol||0.01)*0.018)*(Math.random()*2-1);
     t.price=Math.max(0.5,Math.round((t.price+drift+nz)*1000)/1000);
   });
