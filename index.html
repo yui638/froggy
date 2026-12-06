@@ -2761,6 +2761,7 @@ function renderRecord(){
     h+='</div>';});
   document.getElementById('rec-body').innerHTML=h;
 }
+const SHARE_URL='https://www.bilibili.com/toy/oDeaLLmS1j3xDi2B/index.html';
 function copyRecordText(){
   const fp=floatPnl(),bp=Math.floor(S.bestSingleProfit||0),c=S.companies[0];
   let t='🐸 '+S.name+'的蛙界战绩\n━━━━━━━━━━━━━━\n';
@@ -2770,7 +2771,7 @@ function copyRecordText(){
   t+='━━━━━━━━━━━━━━\n';
   t+='等级 Lv.'+S.level+'  |  游玩 '+playTime()+'\n';
   t+='爆仓 '+(S.liquidationCount||0)+' 次  |  最高单笔 +'+fmtI(bp)+'\n';
-  t+='━━━━━━━━━━━━━━\n#我的暴富小跳蛙';
+  t+='━━━━━━━━━━━━━━\n🐸 一起来养蛙：'+SHARE_URL;
   Sfx.play('pop');if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(()=>toast('✅ 已复制战绩文本'),()=>fallbackCopy(t));}
   else fallbackCopy(t);
 }
