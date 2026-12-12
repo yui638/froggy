@@ -575,6 +575,49 @@ h1{color:var(--title);letter-spacing:1px}
 #rescue{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;display:none;text-align:center}
 #rescue button{border:none;border-radius:999px;padding:12px 20px;font-size:14px;font-family:inherit;font-weight:bold;color:#fff;background:linear-gradient(135deg,#ffa726,#f4511e);box-shadow:0 8px 22px rgba(244,81,30,.45);cursor:pointer;animation:rescuePulse 1.6s ease-in-out infinite}
 @keyframes rescuePulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+/* ===== 脑叶公司警报：恐怖特效层 ===== */
+#horror{position:fixed;inset:0;z-index:9990;pointer-events:none;display:none;overflow:hidden}
+#horror.hv-out{animation:hvOut .56s ease-in forwards}
+.hv-layer{position:absolute;inset:0;pointer-events:none}
+.hv-vig{background:radial-gradient(ellipse at 50% 42%,rgba(70,0,0,0) 26%,rgba(110,0,0,.42) 60%,rgba(18,0,0,.95) 100%);animation:hvVig 1.5s ease-in-out infinite}
+#horror.lv2 .hv-vig{animation-duration:1s}
+#horror.lv3 .hv-vig{animation-duration:.66s}
+@keyframes hvVig{0%,100%{opacity:.7}50%{opacity:1}}
+.hv-scan{background:repeating-linear-gradient(0deg,rgba(0,0,0,.45) 0 1px,rgba(0,0,0,0) 1px 3px);opacity:.5;animation:hvScan 4.4s linear infinite}
+@keyframes hvScan{from{transform:translateY(0)}to{transform:translateY(12px)}}
+.hv-noise{background-image:var(--hv-noise);background-repeat:repeat;opacity:.2;mix-blend-mode:screen;animation:hvNoise .26s steps(2) infinite}
+@keyframes hvNoise{0%{background-position:0 0}25%{background-position:-9px 4px}50%{background-position:7px -7px}75%{background-position:-4px -3px}100%{background-position:3px 6px}}
+.hv-flash{background:radial-gradient(circle at 50% 45%,#cc0000 0%,#5c0000 52%,#050000 100%);opacity:0;mix-blend-mode:multiply;animation:hvFlash 1.15s steps(1) infinite}
+@keyframes hvFlash{0%,62%,100%{opacity:0}64%,70%{opacity:.88}72%{opacity:0}78%{opacity:.34}80%{opacity:0}}
+#horror.lv1 .hv-flash{display:none}
+.hv-glitch{position:absolute;left:0;right:0;background:linear-gradient(90deg,rgba(255,32,32,.9),rgba(0,255,190,.6),rgba(60,130,255,.9));mix-blend-mode:screen;animation:hvGlitch 1.1s steps(2) infinite}
+@keyframes hvGlitch{0%{transform:translateX(0) scaleY(1)}25%{transform:translateX(-14px) scaleY(1.7)}50%{transform:translateX(10px) scaleY(.65)}75%{transform:translateX(-6px) scaleY(1.25)}100%{transform:translateX(0) scaleY(1)}}
+.hv-drip{position:absolute;top:0;height:0;width:var(--w,6px);background:linear-gradient(180deg,#3a0000,#a80000 38%,#740000);border-radius:0 0 48% 52%/0 0 26% 30%;box-shadow:0 0 10px rgba(150,0,0,.55);animation:hvDrip var(--t,2.4s) cubic-bezier(.3,.06,.5,1) forwards;animation-delay:var(--d,0s)}
+@keyframes hvDrip{0%{height:0;opacity:.95}72%{opacity:.96}100%{height:var(--h,26vh);opacity:.9}}
+.hv-splat{position:absolute;width:var(--s,60px);height:calc(var(--s,60px)*.8);background:radial-gradient(circle at 42% 38%,#a30000 0 34%,#6d0000 58%,rgba(60,0,0,0) 73%);filter:blur(.7px) drop-shadow(0 0 9px rgba(90,0,0,.55));border-radius:57% 43% 39% 61%/49% 57% 43% 51%;opacity:.8;animation:hvSplat 2.4s ease-in-out infinite;animation-delay:var(--d,0s)}
+@keyframes hvSplat{0%,100%{transform:scale(.94) rotate(-2deg)}50%{transform:scale(1.06) rotate(2deg)}}
+.hv-eyes{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:16px;align-items:center;animation:hvEyesIn .8s ease-out both}
+.hv-eyes.ghost{opacity:.4;filter:blur(1.4px);animation:hvGhost 3s ease-in-out infinite}
+@keyframes hvEyesIn{from{opacity:0;transform:translateX(-50%) scale(1.6)}to{opacity:1;transform:translateX(-50%) scale(1)}}
+@keyframes hvGhost{0%,100%{opacity:.16;transform:translateX(-50%) scale(.95)}50%{opacity:.5;transform:translateX(-50%) scale(1.05)}}
+.hv-eye{width:var(--ew,clamp(44px,11vw,88px));height:calc(var(--ew,clamp(44px,11vw,88px))*.56);background:radial-gradient(ellipse at 50% 38%,#f6ecd8 0 60%,#cfc0a6 100%);border-radius:50%;box-shadow:0 0 26px rgba(255,40,40,.6),inset 0 0 14px rgba(120,20,20,.65);position:relative;overflow:hidden;animation:hvBlink 3.6s infinite}
+.hv-eye::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(90,0,0,0) 0 4px,rgba(90,0,0,.16) 4px 5px)}
+.hv-eye i{position:absolute;left:50%;top:50%;width:34%;height:54%;transform:translate(-50%,-50%);background:radial-gradient(ellipse at 40% 35%,#3d0e0e 0 28%,#0a0404 62%);border-radius:50%;animation:hvPupil 2.6s ease-in-out infinite}
+.hv-eye i::after{content:'';position:absolute;right:16%;top:14%;width:26%;height:26%;border-radius:50%;background:rgba(255,242,222,.85)}
+@keyframes hvPupil{0%,100%{transform:translate(-50%,-50%) scale(1)}30%{transform:translate(-62%,-50%) scale(.84)}64%{transform:translate(-38%,-50%) scale(.92)}}
+@keyframes hvBlink{0%,92%,100%{transform:scaleY(1)}94%,96%{transform:scaleY(.06)}}
+.hv-text{position:absolute;left:0;right:0;top:37%;text-align:center;font-weight:900;letter-spacing:.14em;font-size:clamp(22px,6.6vw,48px);color:#f7efe4;text-shadow:0 0 10px #ff2a2a,0 0 26px #900,0 0 60px #500,2px 0 rgba(0,255,255,.65),-2px 0 rgba(255,0,220,.65);animation:hvTextIn .45s ease-out both,hvTextGlitch 1.9s steps(2) infinite .45s}
+.hv-sub{position:absolute;left:0;right:0;top:calc(37% + clamp(36px,7.6vw,62px));text-align:center;font-size:clamp(11px,2.5vw,17px);letter-spacing:.32em;color:#dfc0c0;text-shadow:0 0 8px #600}
+@keyframes hvTextIn{from{opacity:0;transform:scale(1.35) skewX(-9deg);filter:blur(7px)}to{opacity:1;transform:scale(1) skewX(0);filter:blur(0)}}
+@keyframes hvTextGlitch{0%,86%,100%{transform:translate(0,0)}88%{transform:translate(-6px,2px) skewX(6deg)}90%{transform:translate(5px,-3px) skewX(-5deg)}92%{transform:translate(-2px,1px)}}
+.hv-tag{position:absolute;left:10px;bottom:12px;font-size:11px;letter-spacing:.18em;color:#e7c9c9;text-shadow:0 0 6px #600;opacity:.8}
+body.horror-on{animation:hvShake .34s linear infinite;overflow:hidden}
+@keyframes hvShake{0%{transform:translate(0,0)}20%{transform:translate(-3px,2px)}40%{transform:translate(3px,-2px)}60%{transform:translate(-2px,-3px)}80%{transform:translate(2px,3px)}100%{transform:translate(0,0)}}
+body.horror-on .game-container{filter:contrast(1.22) saturate(1.32) hue-rotate(-8deg)}
+body.horror-on.hv-lv3 .game-container{filter:contrast(1.5) saturate(.62) hue-rotate(-20deg) brightness(.82)}
+@keyframes hvOut{to{opacity:0;filter:blur(5px)}}
+@media (prefers-reduced-motion: reduce){body.horror-on{animation:none}.hv-glitch,.hv-scan,.hv-noise,.hv-flash{animation:none}}
+
 </style>
 
 <link rel="manifest" href="manifest.webmanifest">
@@ -683,6 +726,8 @@ h1{color:var(--title);letter-spacing:1px}
     <div class="set-sec"><h4>声音</h4>
       <div class="set-row"><span>🎵 背景音乐</span><button class="switch on" id="set-bgm" onclick="toggleBgm()" aria-label="背景音乐开关"></button></div>
       <div class="set-row"><span>🔊 操作音效</span><button class="switch on" id="set-sfx" onclick="toggleSfx()" aria-label="音效开关"></button></div>
+      <div class="set-row"><span>🩸 恐怖警报（脑叶）</span><button class="switch on" id="set-horror" onclick="toggleHorror()" aria-label="恐怖警报开关"></button></div>
+      <div class="set-note" style="text-align:left;margin:2px 0 6px">爆仓 / 身价腰斩时会响起脑叶公司警报：血滴、眼睛、乱码、低鸣一起出来。<button class="track-opt" style="margin-left:6px;padding:2px 10px" onclick="horrorTest()">试听</button></div>
       <div class="set-note" style="text-align:left;margin:8px 0 4px">🎵 背景音乐曲目</div>
       <div class="track-row">
         <button class="track-opt on" data-track="frog" onclick="pickTrack('frog')">🐸 小跳蛙</button>
@@ -889,6 +934,7 @@ const BGM_INFO=[
   {id:'rain',name:'雨爱',emoji:'🌧️'}
 ];
 const BGM_SRC={frog:'bgm-frog.b494ab90.mp3',wine:'bgm-wine.3b66ca8e.mp3',rain:'bgm-rain.749d5213.mp3'};
+const ALARM_SRC={1:'alarm-1.3c738b5b.mp3',2:'alarm-2.eb4af6c7.mp3',3:'alarm-3.f72e6019.mp3'};
 /* ===== 自定义背景音乐：从手机里选歌（只存本机 IndexedDB，不上传） ===== */
 const CUSTOM_TRACK='custom';
 const CUSTOM_BGM={url:'',name:'',ready:false};
@@ -1080,7 +1126,7 @@ function syncSetUI(){
   if(l)l.classList.toggle('on',!dark);if(d)d.classList.toggle('on',dark);
   try{var tops=document.querySelectorAll('.track-opt');for(var i=0;i<tops.length;i++)tops[i].classList.toggle('on',tops[i].getAttribute('data-track')===Bgm.track);var tn=document.getElementById('track-note');if(tn)tn.innerText='当前：'+trackName(Bgm.track)+(Bgm.on?'（播放中）':'（已关闭）');var bv=document.getElementById('bgm-vol');if(bv)bv.value=String(bgmVol);var bvv=document.getElementById('bgm-vol-v');if(bvv)bvv.innerText=bgmVol+'%';try{customBgmUI();}catch(e){}}catch(e){}
   const bg=document.getElementById('set-bgm'),sf=document.getElementById('set-sfx');
-  if(bg)bg.classList.toggle('on',Bgm.on);if(sf)sf.classList.toggle('on',Sfx.on);
+  if(bg)bg.classList.toggle('on',Bgm.on);if(sf)sf.classList.toggle('on',Sfx.on);try{updateHorrorUI();}catch(e){}
 }
 initTheme();
 
@@ -2208,7 +2254,7 @@ function sellPosition(id){const p=S.positions.find(x=>x.id===id);if(!p)return;cl
 function closePosition(p,liq){const t=TICK[p.ticker];const price=t?t.price:p.entry;const pnl=p.shares*(price-p.entry);
   const back=Math.max(0,p.margin+pnl);S.coins+=back;S.realized+=back-p.margin;S.totalEarned+=back;
   if(pnl>0)S.bestSingleProfit=Math.max(S.bestSingleProfit||0,pnl);
-  if(liq){S.liquidationCount=(S.liquidationCount||0)+1;Sfx.play('boom');toast('💥 '+p.name+' 爆仓！保证金归零');}
+  if(liq){S.liquidationCount=(S.liquidationCount||0)+1;Sfx.play('boom');try{horrorPlay((S.liquidationCount||0)>=3?3:2,'爆仓');}catch(e){}toast('💥 '+p.name+' 爆仓！保证金归零');}
   const i=S.positions.indexOf(p);if(i>=0)S.positions.splice(i,1);}
 function checkLiquidation(){let any=false;S.positions.slice().forEach(p=>{if(posPnl(p)<=-p.margin){closePosition(p,true);any=true;}});if(any){updateUI();if(mktCurCode)renderMkt();}}
 
@@ -2418,6 +2464,154 @@ function toyCloudLoad(){
     return true;
   }).catch(function(){TOY.loading=false;return false;});
 }
+
+/* ===== 脑叶公司警报：恐怖异常事件（声音 + 满屏特效） ===== */
+const HORROR_KEY='froggyHorror';
+let horrorOn=(function(){var raw='';try{raw=lsGet(HORROR_KEY);}catch(e){}return raw!=='0';})();
+const HORROR_TEXT={1:['员工请注意','检测到异常能量波动'],2:['收 容 失 效','它 已 经 出 来 了'],3:['它 出 来 了','别 回 头']};
+const HORROR_TAG={1:'一级警报 · ALARM LEVEL 1',2:'二级警报 · ALARM LEVEL 2',3:'三级警报 · ALARM LEVEL 3'};
+const HORROR_DUR={1:4400,2:6600,3:9000};
+const HORROR={busy:false,level:0,timer:null,audio:null,ctx:null,lastTrig:0,peak:0,noise:''};
+function horrorEnabled(){return horrorOn;}
+function updateHorrorUI(){var b=document.getElementById('set-horror');if(b)b.className='switch'+(horrorOn?' on':'');}
+function toggleHorror(){
+  horrorOn=!horrorOn;lsSet(HORROR_KEY,horrorOn?'1':'0');updateHorrorUI();
+  try{Sfx.play(horrorOn?'levelup':'tap');}catch(e){}
+  showBubble(horrorOn?'🩸 脑叶警报已开启':'🩸 脑叶警报已关闭');
+}
+function horrorNoiseURL(){
+  if(HORROR.noise)return HORROR.noise;
+  try{
+    var c=document.createElement('canvas');c.width=96;c.height=96;
+    var x=c.getContext('2d'),d=x.createImageData(96,96);
+    for(var i=0;i<d.data.length;i+=4){var v=(Math.random()*255)|0;d.data[i]=v;d.data[i+1]=v;d.data[i+2]=v;d.data[i+3]=255;}
+    x.putImageData(d,0,0);HORROR.noise=c.toDataURL('image/png');
+  }catch(e){HORROR.noise='';}
+  return HORROR.noise;
+}
+function horrorAlarmSound(level,dur){
+  if(!Sfx.on)return;
+  try{
+    var src=ALARM_SRC[level]||ALARM_SRC[1];if(!src)return;
+    var a=new Audio(src);a.loop=false;a.volume=0;HORROR.audio=a;
+    var v=level===1?0.5:level===2?0.62:0.75;
+    a.play().then(function(){
+      var t0=Date.now();
+      var f=setInterval(function(){
+        var el=Date.now()-t0,left=dur-el,vol=v;
+        if(el<320)vol=v*el/320;
+        if(left<1600)vol=v*Math.max(0,left/1600);
+        try{a.volume=Math.max(0,Math.min(1,vol));}catch(e){}
+        if(left<=0){clearInterval(f);try{a.pause();}catch(e){}if(HORROR.audio===a)HORROR.audio=null;}
+      },80);
+    }).catch(function(){});
+  }catch(e){}
+}
+function horrorDrone(level,dur){
+  if(!Sfx.on)return;
+  try{
+    var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+    if(!HORROR.ctx)HORROR.ctx=new AC();
+    var ctx=HORROR.ctx;if(ctx.state==='suspended')ctx.resume();
+    var g=ctx.createGain();g.gain.value=0.0001;g.connect(ctx.destination);
+    var o1=ctx.createOscillator(),o2=ctx.createOscillator();
+    o1.type='sine';o1.frequency.value=level===3?37:45;
+    o2.type='triangle';o2.frequency.value=level===3?58:70;
+    o1.connect(g);o2.connect(g);o1.start();o2.start();
+    var t=ctx.currentTime,peak=level===3?0.075:0.045;
+    g.gain.linearRampToValueAtTime(peak,t+0.5);
+    g.gain.setValueAtTime(peak,t+dur/1000-1.5);
+    g.gain.linearRampToValueAtTime(0.0001,t+dur/1000);
+    setTimeout(function(){try{o1.stop();o2.stop();}catch(e){}},dur+300);
+  }catch(e){}
+}
+function horrorPlay(level,reason){
+  level=Math.max(1,Math.min(3,Number(level)||1));
+  if(HORROR.busy)return;
+  var root=document.getElementById('horror');
+  if(!root){root=document.createElement('div');root.id='horror';document.body.appendChild(root);}
+  HORROR.busy=true;HORROR.level=level;HORROR.lastTrig=Date.now();
+  var dur=HORROR_DUR[level]||4400;
+  root.className='on lv'+level;root.style.display='block';root.innerHTML='';
+  var noise=horrorNoiseURL();if(noise)root.style.setProperty('--hv-noise','url('+noise+')');
+  function mk(cls){var d=document.createElement('div');d.className=cls;root.appendChild(d);return d;}
+  mk('hv-layer hv-vig');
+  if(level>=2)mk('hv-layer hv-flash');
+  mk('hv-layer hv-scan');
+  mk('hv-layer hv-noise');
+  var bars=level===1?3:level===2?6:9;
+  for(var i=0;i<bars;i++){
+    var b=mk('hv-glitch');
+    b.style.top=(Math.random()*94+2).toFixed(1)+'%';
+    b.style.height=(1+Math.random()*3).toFixed(1)+'px';
+    b.style.animationDelay=(Math.random()*0.9).toFixed(2)+'s';
+    b.style.opacity=(level===3?0.4+Math.random()*0.35:0.18+Math.random()*0.25).toFixed(2);
+  }
+  var drips=level===1?3:level===2?6:9;
+  for(var j=0;j<drips;j++){
+    var dr=mk('hv-drip');
+    dr.style.setProperty('--w',(3+Math.random()*(level===3?15:9)).toFixed(1)+'px');
+    dr.style.left=(Math.random()*100).toFixed(1)+'%';
+    dr.style.setProperty('--h',(10+Math.random()*(level===3?52:level===2?30:18)).toFixed(0)+'vh');
+    dr.style.setProperty('--t',(1.6+Math.random()*2.4).toFixed(2)+'s');
+    dr.style.setProperty('--d',(Math.random()*0.7).toFixed(2)+'s');
+  }
+  var splats=level===1?1:level===2?3:5;
+  for(var k=0;k<splats;k++){
+    var sp=mk('hv-splat');
+    sp.style.setProperty('--s',(40+Math.random()*(level===3?150:90)).toFixed(0)+'px');
+    sp.style.left=(Math.random()*86).toFixed(1)+'%';
+    sp.style.top=(32+Math.random()*60).toFixed(1)+'%';
+    sp.style.setProperty('--d',(Math.random()*1.4).toFixed(2)+'s');
+  }
+  if(level>=2){
+    var pairs=level===3?2:1;
+    for(var p=0;p<pairs;p++){
+      var wrap=document.createElement('div');
+      wrap.className='hv-eyes'+(p===0?'':' ghost');
+      wrap.style.top=(p===0?'26%':'62%');
+      if(p===1)wrap.style.left='64%';
+      for(var e=0;e<2;e++){var eye=document.createElement('div');eye.className='hv-eye';eye.appendChild(document.createElement('i'));wrap.appendChild(eye);}
+      root.appendChild(wrap);
+    }
+  }
+  var tx=document.createElement('div');tx.className='hv-text';tx.innerText=HORROR_TEXT[level][0];root.appendChild(tx);
+  var sb=document.createElement('div');sb.className='hv-sub';sb.innerText=HORROR_TEXT[level][1];root.appendChild(sb);
+  var tg=document.createElement('div');tg.className='hv-tag';tg.innerText=HORROR_TAG[level]+(reason?' · '+reason:'');root.appendChild(tg);
+  try{document.body.classList.add('horror-on','hv-lv'+level);}catch(e){}
+  horrorAlarmSound(level,dur);
+  horrorDrone(level,dur);
+  clearTimeout(HORROR.timer);
+  HORROR.timer=setTimeout(function(){
+    try{root.classList.add('hv-out');}catch(e){}
+    setTimeout(function(){
+      root.className='';root.style.display='none';root.innerHTML='';
+      document.body.classList.remove('horror-on','hv-lv1','hv-lv2','hv-lv3');
+      try{if(HORROR.audio){HORROR.audio.pause();HORROR.audio=null;}}catch(e){}
+      HORROR.busy=false;
+    },580);
+  },dur);
+}
+function horrorTest(){
+  if(HORROR.busy){showBubble('🩸 正在播放中…');return;}
+  var nxt=HORROR.level>=3?1:HORROR.level+1;
+  horrorPlay(nxt,'试听');
+}
+function horrorWatch(){
+  try{
+    if(!horrorOn||HORROR.busy)return;
+    if(Date.now()-HORROR.lastTrig<180000)return;
+    var nw=netWorth();if(!isFinite(nw))return;
+    if(nw>HORROR.peak)HORROR.peak=nw;
+    if(HORROR.peak<8000)return;
+    var r=nw/HORROR.peak;
+    if(r<0.45)horrorPlay(3,'身价崩盘');
+    else if(r<0.65)horrorPlay(2,'身价暴跌');
+    else if(r<0.8)horrorPlay(1,'身价回撤');
+  }catch(e){}
+}
+setTimeout(function(){try{setInterval(horrorWatch,20000);}catch(e){}},5000);
+
 
 /* ===== 联机排行榜：ntfy 公共频道（免注册，消息保留约 12 小时） ===== */
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -2847,6 +3041,7 @@ window.addEventListener('beforeunload',saveGame);
 if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',boot);setTimeout(boot,1200);}else{boot();}
 </script>
 <audio id="bgm" loop preload="none"></audio>
+<div id="horror" aria-hidden="true"></div>
 <div id="rescue"><button type="button" onclick="emergencyResetUI()">🛠 界面错位了？点这里恢复默认布局</button></div>
 <script>
 /* 公网版：BGM 是独立文件，页面先出、音乐后台补 */
